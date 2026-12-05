@@ -105,6 +105,7 @@ Route::middleware('marketing.auth')->group(function () {
         Route::delete('marketing/ai-chatbot/conversations/{conversation}', [AiConversationController::class, 'destroy'])->name('marketing.ai-chatbot.conversations.destroy');
     });
     Route::get('marketing/dashboard/live-visitors', [MainController::class, 'marketingLiveVisitors'])->name('marketing.dashboard.live-visitors');
+    Route::get('marketing/dashboard/progress', [MainController::class, 'marketingDashboardProgress'])->name('marketing.dashboard.progress');
     Route::get('marketing/contact-form', [MainController::class, 'marketing'])->name('marketing.contact-form');
     Route::get('marketing/contact-form/{contact}', [MainController::class, 'marketing'])->name('marketing.contact-form.show');
     Route::delete('marketing/contact-form/{contact}', [MainController::class, 'deleteContactForm'])->name('marketing.contact-form.destroy');

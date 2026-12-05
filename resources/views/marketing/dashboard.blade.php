@@ -112,9 +112,12 @@
     </section>
 
     @if ($pendingEmails->isNotEmpty())
-        <section class="dashboard-pending-emails {{ $card }} p-4" id="sendingProgressList">
-            <div class="flex items-center justify-between gap-3"><div><h2 class="text-lg font-semibold text-slate-950 dark:text-white">Sending in progress</h2><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Delivery continues in the background.</p></div><span class="text-sm font-medium text-emerald-700">{{ $pendingEmails->count() }} active</span></div>
-            <div class="mt-3 grid gap-2">
+        <section class="dashboard-pending-emails {{ $card }} p-4" id="sendingProgressList" data-dashboard-progress-url="{{ route('marketing.dashboard.progress') }}">
+            <div class="flex items-center justify-between gap-3"><div><h2 class="text-lg font-semibold text-slate-950 dark:text-white">Sending in progress</h2><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Delivery continues in the background.</p></div><span class="text-sm font-medium text-emerald-700"><span data-pending-total>{{ $pendingEmailTotal ?? $pendingEmails->count() }}</span> active</span></div>
+            @if (($pendingEmailTotal ?? 0) > $pendingEmails->count())
+                <p class="mt-2 text-xs text-slate-500">Showing the latest {{ $pendingEmails->count() }} pending emails. <a href="{{ route('marketing', ['tab' => 'campaigns-list']) }}" class="text-emerald-700 hover:underline">View campaigns</a> for the full sending progress.</p>
+            @endif
+            <div class="mt-3 grid gap-2" data-dashboard-progress-cards>
                 @foreach ($pendingEmails as $pendingEmail)
                     <div class="rounded-lg border border-slate-200 p-3" data-progress-card data-progress-id="{{ $pendingEmail->id }}" data-progress-total="{{ $pendingEmail->recipient_count }}" data-progress-sent="{{ $pendingEmail->sent_count }}" data-progress-failed="{{ $pendingEmail->failed_count }}">
                         <div class="flex items-center justify-between gap-3"><strong class="truncate text-sm font-medium text-slate-900 dark:text-slate-100">{{ $pendingEmail->subject }}</strong><span class="text-xs font-semibold text-emerald-700" data-progress-label>{{ $pendingEmail->sent_count }}/{{ $pendingEmail->recipient_count }} sent</span></div>

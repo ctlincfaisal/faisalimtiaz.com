@@ -2847,6 +2847,62 @@
     }
 
     function initSendingProgress() {
+        const dashboardList = document.querySelector('[data-dashboard-progress-url]');
+        if (dashboardList) {
+            const cardTemplate = dashboardList.querySelector('[data-progress-card]').cloneNode(true);
+            const pollDashboard = async () => {
+                const cards = Array.from(dashboardList.querySelectorAll('[data-progress-card]'));
+                if (!cards.length) return;
+                try {
+                    const url = new URL(dashboardList.dataset.dashboardProgressUrl, window.location.href);
+                    cards.forEach(card => url.searchParams.append('ids[]', card.dataset.progressId));
+                    const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                    if (!response.ok) {
+                        if ([401, 403].includes(response.status)) return;
+                        throw new Error('Progress unavailable');
+                    }
+                    const data = await response.json();
+                    dashboardList.querySelector('[data-pending-total]').textContent = data.pending_total;
+                    const records = new Map(data.emails.map(email => [String(email.id), email]));
+                    const displayedIds = new Set(data.pending_emails.map(email => String(email.id)));
+                    cards.forEach(card => {
+                        const email = records.get(card.dataset.progressId);
+                        if (!email || email.delivery_status !== 'pending' || !displayedIds.has(card.dataset.progressId)) {
+                            card.remove();
+                            return;
+                        }
+                        const total = Number(email.recipient_count) || 0;
+                        const sent = Number(email.sent_count) || 0;
+                        const failed = Number(email.failed_count) || 0;
+                        card.querySelector('[data-progress-bar]').style.width = `${total ? Math.min(100, (sent + failed) / total * 100) : 0}%`;
+                        card.querySelector('[data-progress-label]').textContent = `${sent}/${total} sent${failed ? ` (${failed} failed)` : ''}`;
+                    });
+                    if (!data.pending_total) dashboardList.remove();
+                    else {
+                        data.pending_emails.forEach(email => {
+                            if (dashboardList.querySelector(`[data-progress-id="${email.id}"]`)) return;
+                            const card = cardTemplate.cloneNode(true);
+                            card.dataset.progressId = email.id;
+                            card.querySelector('strong').textContent = email.subject;
+                            const total = Number(email.recipient_count) || 0;
+                            const sent = Number(email.sent_count) || 0;
+                            const failed = Number(email.failed_count) || 0;
+                            card.querySelector('[data-progress-label]').textContent = `${sent}/${total} sent`;
+                            card.querySelector('[data-progress-bar]').style.width = `${total ? Math.min(100, (sent + failed) / total * 100) : 0}%`;
+                            dashboardList.querySelector('[data-dashboard-progress-cards]').appendChild(card);
+                        });
+                    }
+                } catch (error) {
+                    // Retry the single batch without starting overlapping requests.
+                }
+                if (dashboardList.isConnected && dashboardList.querySelector('[data-progress-card]')) {
+                    window.setTimeout(pollDashboard, 5000);
+                }
+            };
+            window.setTimeout(pollDashboard, 5000);
+            return;
+        }
+
         const cards = document.querySelectorAll('[data-progress-card]');
 
         cards.forEach(function (card) {

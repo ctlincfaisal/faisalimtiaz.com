@@ -31,6 +31,7 @@ use App\Models\MarketingUnsubscribe;
 use App\Models\User;
 use App\Models\WebsiteClick;
 use App\Models\WebsiteVisit;
+use App\Services\MarketingDashboardService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Carbon;
@@ -1312,6 +1313,19 @@ class MainController extends Controller
             'entry_characters' => 12000,
         ];
 
+        $dashboardData = [];
+        $marketingEmails = collect();
+        $templates = collect();
+        $contacts = collect();
+
+        if ($activeTab === 'dashboard') {
+            try {
+                $dashboardData = app(MarketingDashboardService::class)->overview($request, $dashboardPeriodDays);
+            } catch (\Throwable $exception) {
+                report($exception);
+                $databaseReady = false;
+            }
+        } else {
         try {
             MarketingUnsubscribe::query()->limit(1)->exists();
             MarketingEmailOpen::query()->limit(1)->exists();
@@ -1674,6 +1688,7 @@ class MainController extends Controller
             $dashboardLeadCategories = collect();
             $dashboardCountryBreakdown = collect();
             $dashboardTopPages = collect();
+        }
         }
 
         if ($databaseReady && $activeTab === 'active-clients') {
@@ -2172,7 +2187,7 @@ class MainController extends Controller
             }
         }
 
-        return view('marketing', [
+        return view('marketing', array_merge([
             'activeTab' => $activeTab,
             'marketingPlan' => $marketingPlan,
             'marketingPlanLimits' => $marketingPlan['limits'] ?? [],
@@ -2326,7 +2341,7 @@ class MainController extends Controller
                     'attachment_name' => $template->attachment_name,
                 ],
             ]),
-        ]);
+        ], $dashboardData));
     }
 
     private function matchMarketingTemplate(MarketingEmail|MarketingFollowupEmail $email, Collection $templates): ?string
@@ -2476,15 +2491,14 @@ class MainController extends Controller
             ? ConnectedWebsite::query()->whereKey($websiteId)->first()
             : ConnectedWebsite::query()->where('is_active', true)->first();
 
-        $activeVisits = WebsiteVisit::query()
+        $activeVisitors = WebsiteVisit::query()
             ->exceptOwnTraffic()
             ->when($selectedWebsite, fn ($query) => $query->where('connected_website_id', $selectedWebsite->id))
             ->where('last_seen_at', '>=', now()->subMinutes(5))
-            ->latest('last_seen_at')
-            ->get(['session_id']);
+            ->distinct()->count('session_id');
 
         return response()->json([
-            'active_visitors' => $activeVisits->unique('session_id')->count(),
+            'active_visitors' => $activeVisitors,
             'updated_at' => now()->toISOString(),
         ]);
     }
@@ -3785,6 +3799,23 @@ class MainController extends Controller
         $header = preg_replace('/^\xEF\xBB\xBF/', '', (string) $header);
 
         return trim((string) $header);
+    }
+
+    public function marketingDashboardProgress(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:'.MarketingDashboardService::PENDING_LIMIT],
+            'ids.*' => ['required', 'integer', 'min:1', 'distinct'],
+        ]);
+
+        return response()->json([
+            'emails' => MarketingEmail::query()->whereIn('id', $validated['ids'])
+                ->get(['id', 'recipient_count', 'sent_count', 'failed_count', 'delivery_status']),
+            'pending_total' => MarketingEmail::query()->where('delivery_status', 'pending')->count(),
+            'pending_emails' => MarketingEmail::query()->where('delivery_status', 'pending')->latest('id')
+                ->limit(MarketingDashboardService::PENDING_LIMIT)
+                ->get(['id', 'subject', 'recipient_count', 'sent_count', 'failed_count', 'delivery_status']),
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function marketingProgress(MarketingEmail $email)
