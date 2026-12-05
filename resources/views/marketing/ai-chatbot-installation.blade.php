@@ -159,21 +159,33 @@
         });
     }
 
-    if (!modal || !frame || !previewConfig) return;
+    if (!modal) return;
 
     var openButton = document.querySelector('[data-preview-chatbot]');
-    var closeButton = modal.querySelector('[data-close-chatbot-preview]');
-
-    function sendPreviewConfig() {
-        if (frame.contentWindow) {
-            frame.contentWindow.postMessage({ type: 'ai-chatbot-config', config: previewConfig }, previewOrigin);
-        }
-    }
 
     function closePreview() {
         modal.hidden = true;
         frame.src = 'about:blank';
         document.body.classList.remove('overflow-hidden');
+    }
+
+    modal.addEventListener('click', function (event) {
+        if (event.target === modal || event.target.closest('[data-close-chatbot-preview]')) {
+            closePreview();
+        }
+    });
+    document.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && !modal.hidden) closePreview();
+    });
+
+    // Keep closing independent from iframe loading or preview configuration.
+    if (!frame) return;
+    if (!previewConfig) return;
+
+    function sendPreviewConfig() {
+        if (frame.contentWindow) {
+            frame.contentWindow.postMessage({ type: 'ai-chatbot-config', config: previewConfig }, previewOrigin);
+        }
     }
 
     window.addEventListener('message', function (event) {
@@ -194,8 +206,5 @@
         document.body.classList.add('overflow-hidden');
         frame.src = previewUrl;
     });
-    closeButton?.addEventListener('click', closePreview);
-    modal.addEventListener('click', function (event) { if (event.target === modal) closePreview(); });
-    document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && !modal.hidden) closePreview(); });
 }());
 </script>
