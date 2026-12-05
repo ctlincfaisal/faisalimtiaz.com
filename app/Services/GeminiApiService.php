@@ -30,7 +30,7 @@ class GeminiApiService
 
         return [
             'ok' => false,
-            'message' => $this->adminErrorMessage($result['status']),
+                'message' => $this->adminErrorMessage($result['status'], $model),
         ];
     }
 
@@ -102,14 +102,17 @@ class GeminiApiService
         ];
     }
 
-    private function adminErrorMessage(int $status): string
+    private function adminErrorMessage(int $status, string $model): string
     {
         return match (true) {
             $status === 599 => 'Gemini could not be reached. Please try again in a moment.',
-            in_array($status, [401, 403], true) => 'Gemini rejected this API key. Check that it is active and has Gemini API access.',
-            $status === 404 => 'The configured Gemini model is unavailable for this key.',
-            $status === 429 => 'Gemini quota was reached. Please try again later or check the key limits.',
-            default => 'Gemini could not verify this API key. Please check the key and try again.',
+            $status === 400 => 'Gemini rejected the request (HTTP 400). Confirm the key was created in Google AI Studio, its project has Gemini API access, and model '.$model.' is available.',
+            $status === 401 => 'Gemini rejected this API key (HTTP 401). Create a new key in Google AI Studio and ensure it belongs to a project with Gemini API access.',
+            $status === 403 => 'Gemini denied this API key (HTTP 403). Check API restrictions and make sure server-side requests from this application are allowed.',
+            $status === 404 => 'The Gemini model '.$model.' is unavailable for this key or project. Choose a supported model and try again.',
+            $status === 429 => 'Gemini quota or rate limits were reached. Check the key’s AI Studio limits and try again later.',
+            $status >= 500 => 'Gemini is temporarily unavailable. Please try again later.',
+            default => 'Gemini could not verify this API key (HTTP '.$status.'). Please check the key and project configuration.',
         };
     }
 

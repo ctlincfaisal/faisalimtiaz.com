@@ -90,7 +90,12 @@ class AiChatbotController extends Controller
                 ->withInput($request->except('gemini_api_key'));
         }
 
-        $result = $this->geminiApi->testApiKey($validator->validated()['gemini_api_key']);
+        $chatbot = AiChatbot::query()
+            ->where('user_id', Auth::id())
+            ->first();
+        $model = $chatbot?->gemini_model ?: config('services.gemini.model', 'gemini-2.5-flash');
+
+        $result = $this->geminiApi->testApiKey($validator->validated()['gemini_api_key'], $model);
         $flashKey = $result['ok'] ? 'marketing_success' : 'marketing_error';
 
         return back()

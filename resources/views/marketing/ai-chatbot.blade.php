@@ -79,6 +79,7 @@
                         @else
                             <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">The key is encrypted before it is stored and is never shown after saving.</p>
                         @endif
+                        <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Use a key created in Google AI Studio with Gemini API access. This key is used by the server, so browser-only HTTP referrer restrictions may block verification.</p>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-3">
