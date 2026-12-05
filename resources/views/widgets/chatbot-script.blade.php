@@ -44,6 +44,7 @@
         iframe.setAttribute('aria-label', config.chatbot_name || 'AI chatbot');
         iframe.setAttribute('loading', 'eager');
         iframe.setAttribute('allow', 'clipboard-write');
+        iframe.setAttribute('allowtransparency', 'true');
         iframe.src = frameUrl;
         iframe.style.position = 'fixed';
         iframe.style.right = '0';
@@ -53,7 +54,9 @@
         iframe.style.height = '96px';
         iframe.style.border = '0';
         iframe.style.background = 'transparent';
-        iframe.style.colorScheme = 'normal';
+        // Match the frame document's explicit scheme so its transparent canvas
+        // is not replaced by an opaque browser background.
+        iframe.style.colorScheme = 'light';
         iframe.style.transition = 'width .22s ease, height .22s ease';
         document.body.appendChild(iframe);
     }
