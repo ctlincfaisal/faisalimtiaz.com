@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class AiChatbotController extends Controller
 {
@@ -42,7 +43,7 @@ class AiChatbotController extends Controller
             'is_active' => $request->boolean('is_active'),
             'conversation_logging_enabled' => $request->boolean('conversation_logging_enabled'),
             'daily_request_limit' => (int) $validated['daily_request_limit'],
-            'gemini_model' => $chatbot->gemini_model ?: config('services.gemini.model', 'gemini-2.5-flash'),
+            'gemini_model' => $validated['gemini_model'],
         ]);
 
         if (filled($validated['gemini_api_key'] ?? null)) {
@@ -82,6 +83,7 @@ class AiChatbotController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'gemini_api_key' => ['required', 'string', 'max:500'],
+            'gemini_model' => ['required', 'string', Rule::in(array_keys(config('services.gemini.models', [])))],
         ]);
 
         if ($validator->fails()) {
@@ -90,12 +92,10 @@ class AiChatbotController extends Controller
                 ->withInput($request->except('gemini_api_key'));
         }
 
-        $chatbot = AiChatbot::query()
-            ->where('user_id', Auth::id())
-            ->first();
-        $model = $chatbot?->gemini_model ?: config('services.gemini.model', 'gemini-2.5-flash');
-
-        $result = $this->geminiApi->testApiKey($validator->validated()['gemini_api_key'], $model);
+        $result = $this->geminiApi->testApiKey(
+            $validator->validated()['gemini_api_key'],
+            $validator->validated()['gemini_model'],
+        );
         $flashKey = $result['ok'] ? 'marketing_success' : 'marketing_error';
 
         return back()
@@ -134,6 +134,11 @@ class AiChatbotController extends Controller
                 $chatbot?->hasGeminiApiKey() ? 'nullable' : 'required',
                 'string',
                 'max:500',
+            ],
+            'gemini_model' => [
+                'required',
+                'string',
+                Rule::in(array_keys(config('services.gemini.models', []))),
             ],
             'welcome_message' => ['required', 'string', 'max:2000'],
             'primary_color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],

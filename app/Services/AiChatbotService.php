@@ -115,7 +115,7 @@ class AiChatbotService
 
             $result = $this->gemini->generateResponse(
                 $apiKey,
-                $chatbot->gemini_model ?: config('services.gemini.model', 'gemini-2.5-flash'),
+                $chatbot->gemini_model ?: config('services.gemini.model', 'gemini-3.5-flash-lite'),
                 $payload,
             );
 

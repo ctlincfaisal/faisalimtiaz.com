@@ -82,6 +82,16 @@
                         <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Use a key created in Google AI Studio with Gemini API access. This key is used by the server, so browser-only HTTP referrer restrictions may block verification.</p>
                     </div>
 
+                    <div>
+                        <label class="{{ $label }}" for="aiChatbotGeminiModel">Gemini model</label>
+                        <select id="aiChatbotGeminiModel" name="gemini_model" class="{{ $input }}" required>
+                            @foreach (config('services.gemini.models', []) as $modelId => $modelLabel)
+                                <option value="{{ $modelId }}" @selected(old('gemini_model', $aiChatbot?->gemini_model ?: config('services.gemini.model', 'gemini-3.5-flash-lite')) === $modelId)>{{ $modelLabel }}</option>
+                            @endforeach
+                        </select>
+                        <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">The API key is tested against this model and the selected model is used for visitor responses.</p>
+                    </div>
+
                     <div class="flex flex-wrap items-center gap-3">
                         <button type="submit" formaction="{{ route('marketing.ai-chatbot.test-key') }}" formnovalidate class="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-200 px-4 py-2.5 text-sm font-medium text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-500/30 dark:text-emerald-300 dark:hover:bg-emerald-500/10">
                             <i class="bi bi-shield-check"></i>
@@ -132,7 +142,7 @@
                     </div>
 
                     <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5 dark:border-slate-800">
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Gemini model: <span class="font-medium text-slate-700 dark:text-slate-200">{{ $aiChatbot?->gemini_model ?: config('services.gemini.model', 'gemini-2.5-flash') }}</span></p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Gemini model: <span class="font-medium text-slate-700 dark:text-slate-200">{{ $aiChatbot?->gemini_model ?: config('services.gemini.model', 'gemini-3.5-flash-lite') }}</span></p>
                         <button type="submit" class="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-700"><i class="bi bi-check2"></i> Save chatbot settings</button>
                     </div>
                 </form>

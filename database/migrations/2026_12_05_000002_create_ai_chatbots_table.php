@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('chatbot_name', 120);
             $table->string('website_domain', 255);
             $table->text('gemini_api_key')->nullable();
-            $table->string('gemini_model', 100)->default('gemini-2.5-flash');
+            $table->string('gemini_model', 100)->default('gemini-3.5-flash-lite');
             $table->text('welcome_message');
             $table->string('primary_color', 7)->default('#10b981');
             $table->text('contact_url')->nullable();

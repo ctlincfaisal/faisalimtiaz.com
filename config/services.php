@@ -32,7 +32,12 @@ return [
     ],
 
     'gemini' => [
-        'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
+        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        'models' => [
+            'gemini-3.5-flash-lite' => 'Gemini 3.5 Flash-Lite — recommended for new/free projects',
+            'gemini-3.8-flash' => 'Gemini 3.8 Flash — stable',
+            'gemini-flash-latest' => 'Gemini Flash Latest — rolling alias',
+        ],
         'public_id' => env('GEMINI_CHATBOT_PUBLIC_ID'),
         'daily_request_limit' => (int) env('AI_CHATBOT_DAILY_REQUEST_LIMIT', 100),
         'limits' => [
