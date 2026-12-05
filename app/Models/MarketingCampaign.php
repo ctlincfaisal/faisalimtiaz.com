@@ -23,6 +23,7 @@ class MarketingCampaign extends Model
         'sequence_count',
         'stop_on_reply',
         'send_rate_per_minute',
+        'daily_send_limit',
         'scheduled_at',
         'started_at',
         'completed_at',
@@ -37,6 +38,10 @@ class MarketingCampaign extends Model
         'manual_recipients' => 'array',
         'stop_on_reply' => 'boolean',
         'send_rate_per_minute' => 'integer',
+        'daily_send_limit' => 'integer',
+        'daily_send_date' => 'date',
+        'daily_send_count' => 'integer',
+        'daily_next_deferred_at' => 'datetime',
         'scheduled_at' => 'datetime',
         'started_at' => 'datetime',
         'completed_at' => 'datetime',
@@ -58,12 +63,14 @@ class MarketingCampaign extends Model
             $emails = collect($this->manual_recipients ?: []);
         } else {
             $emails = MarketingLead::query()
+                ->where('marketing_account_id', $this->marketing_account_id)
                 ->when($this->audience_segment, fn ($query) => $query->where('segment', $this->audience_segment))
                 ->when($this->audience_status, fn ($query) => $query->where('status', $this->audience_status))
                 ->pluck('email');
         }
 
         $unsubscribed = MarketingUnsubscribe::query()
+            ->where('marketing_account_id', $this->marketing_account_id)
             ->whereIn('email', $emails->map(fn ($email) => strtolower(trim((string) $email)))
                 ->filter()
                 ->unique()

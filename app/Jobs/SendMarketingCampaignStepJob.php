@@ -30,7 +30,7 @@ class SendMarketingCampaignStepJob implements ShouldQueue
     public function handle(): void
     {
         $campaign = MarketingCampaign::find($this->campaignId);
-        $step = MarketingCampaignStep::find($this->stepId);
+        $step = MarketingCampaignStep::query()->where('marketing_campaign_id', $this->campaignId)->find($this->stepId);
         if (! $campaign || ! $step || ! in_array($campaign->status, ['queued', 'running'], true)) {
             return;
         }
@@ -41,7 +41,8 @@ class SendMarketingCampaignStepJob implements ShouldQueue
             return;
         }
 
-        $lead = MarketingLead::query()->where('email', $this->recipient)->first();
+        $lead = MarketingLead::query()->where('marketing_account_id', $campaign->marketing_account_id)
+            ->where('email', $this->recipient)->first();
         $replacements = [
             '{{first_name}}' => $lead?->first_name ?: '',
             '{{last_name}}' => $lead?->last_name ?: '',

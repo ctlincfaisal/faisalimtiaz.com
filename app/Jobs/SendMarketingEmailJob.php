@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use App\Support\MarketingHtml;
 use App\Support\MarketingTracking;
+use App\Services\CampaignDailySendLimit;
 
 class SendMarketingEmailJob implements ShouldQueue
 {
@@ -30,6 +31,19 @@ class SendMarketingEmailJob implements ShouldQueue
         $email = MarketingEmail::with(['opens', 'mailService', 'signature'])->find($this->marketingEmailId);
 
         if (! $email) {
+            return;
+        }
+
+        if ($email->delivery_status !== 'pending') {
+            return;
+        }
+
+        $resumeAt = app(CampaignDailySendLimit::class)->reserve($email);
+        if ($resumeAt) {
+            // A new delayed job also works with the existing worker's --tries=1 setting.
+            self::dispatch($this->marketingEmailId, $this->recipient, $this->trackingId)
+                ->onConnection('database')->delay($resumeAt);
+
             return;
         }
 

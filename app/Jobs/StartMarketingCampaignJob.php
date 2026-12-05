@@ -51,9 +51,43 @@ class StartMarketingCampaignJob implements ShouldQueue
         $sendRatePerMinute = max(1, min(20, (int) ($campaign->send_rate_per_minute ?: 5)));
         $recipientIndex = 0;
         $delayDays = 0;
+        $scheduleStart = now();
+        $nextDailySend = $scheduleStart->copy();
+        $dailyDate = null;
+        $dailyCount = 0;
+        $previousSends = [];
         foreach ($steps as $step) {
             $delayDays += $step->step_order === 1 ? 0 : max(0, (int) $step->wait_days);
             foreach ($recipients as $recipient) {
+                if ($campaign->daily_send_limit) {
+                    $earliest = $scheduleStart->copy()->addDays($delayDays);
+                    if (isset($previousSends[$recipient])) {
+                        $afterPrevious = $previousSends[$recipient]->copy()->addDays(max(0, (int) $step->wait_days));
+                        if ($afterPrevious->greaterThan($earliest)) {
+                            $earliest = $afterPrevious;
+                        }
+                    }
+                    if ($earliest->greaterThan($nextDailySend)) {
+                        $nextDailySend = $earliest->copy();
+                    }
+                    if ($dailyDate !== $nextDailySend->toDateString()) {
+                        $dailyDate = $nextDailySend->toDateString();
+                        $dailyCount = 0;
+                    }
+                    if ($dailyCount >= $campaign->daily_send_limit) {
+                        $nextDailySend = $nextDailySend->copy()->addDay()->startOfDay();
+                        $dailyDate = $nextDailySend->toDateString();
+                        $dailyCount = 0;
+                    }
+                    SendMarketingCampaignStepJob::dispatch($campaign->id, $step->id, $recipient)
+                        ->onConnection('database')->delay($nextDailySend->copy());
+                    $previousSends[$recipient] = $nextDailySend->copy();
+                    $nextDailySend->addSeconds((int) ceil(60 / $sendRatePerMinute));
+                    $dailyCount++;
+
+                    continue;
+                }
+
                 $sendDelaySeconds = (int) floor(($recipientIndex * 60) / $sendRatePerMinute);
                 SendMarketingCampaignStepJob::dispatch($campaign->id, $step->id, $recipient, $sendDelaySeconds)
                     ->onConnection('database')
