@@ -74,7 +74,9 @@ Route::post('analytics/visit', [MainController::class, 'trackWebsiteVisit'])->na
 Route::post('analytics/heartbeat', [MainController::class, 'trackWebsiteHeartbeat'])->name('analytics.heartbeat');
 Route::post('analytics/click', [MainController::class, 'trackWebsiteClick'])->name('analytics.click');
 
-Route::get('widgets/chatbot.js', [EmbeddedChatbotController::class, 'script'])->name('widgets.chatbot.script');
+// Avoid a .js suffix here: some production nginx configurations handle .js
+// paths as static files before Laravel can serve the controller response.
+Route::get('widgets/chatbot-loader', [EmbeddedChatbotController::class, 'script'])->name('widgets.chatbot.script');
 Route::get('widgets/chatbot-frame', [EmbeddedChatbotController::class, 'frame'])->name('widgets.chatbot.frame');
 
 Route::get('marketing/login', [MainController::class, 'showMarketingLogin'])->name('marketing.login');
