@@ -33,8 +33,9 @@
 
         isOpen = open === true;
         var mobile = window.innerWidth <= 480;
+        var viewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
         iframe.style.width = isOpen ? (mobile ? '100vw' : '430px') : '96px';
-        iframe.style.height = isOpen ? (mobile ? '100vh' : '730px') : '96px';
+        iframe.style.height = isOpen ? Math.min(630, viewportHeight) + 'px' : '96px';
     }
 
     function mountFrame(config) {
@@ -81,6 +82,12 @@
             resizeFrame(true);
         }
     });
+
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', function () {
+            if (isOpen) resizeFrame(true);
+        });
+    }
 
     fetch(configUrl, {
         method: 'GET',

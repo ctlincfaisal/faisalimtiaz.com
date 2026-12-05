@@ -78,8 +78,8 @@
             bottom: 94px;
             display: flex;
             width: min(390px, calc(100vw - 32px));
-            height: min(620px, calc(100vh - 112px));
-            min-height: 420px;
+            height: min(500px, calc(100vh - 112px));
+            min-height: 0;
             flex-direction: column;
             overflow: hidden;
             border: 1px solid rgba(15, 23, 42, .12);
@@ -234,7 +234,7 @@
 
         @media (max-width: 480px) {
             .chatbot-launcher { right: 16px; bottom: 16px; width: 52px; height: 52px; }
-            .chatbot-panel { right: 16px; bottom: 84px; width: calc(100vw - 32px); height: calc(100vh - 100px); min-height: 360px; }
+            .chatbot-panel { right: 16px; bottom: 84px; width: calc(100vw - 32px); height: min(500px, calc(100vh - 100px)); }
         }
 
         @media (prefers-reduced-motion: reduce) {
