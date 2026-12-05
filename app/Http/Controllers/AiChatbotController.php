@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AiChatbot;
+use App\Models\AiKnowledge;
+use App\Services\GeminiApiService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
+
+class AiChatbotController extends Controller
+{
+    public function __construct(private readonly GeminiApiService $geminiApi)
+    {
+    }
+
+    public function update(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+        abort_unless($user, 401);
+
+        $chatbot = AiChatbot::query()->where('user_id', $user->id)->first();
+        $validator = Validator::make($request->all(), $this->rules($chatbot));
+
+        if ($validator->fails()) {
+            return back()
+                ->withErrors($validator)
+                ->withInput($request->except('gemini_api_key'));
+        }
+
+        $validated = $validator->validated();
+        $chatbot ??= new AiChatbot(['user_id' => $user->id]);
+        $chatbot->fill([
+            'name' => trim($validated['name']),
+            'chatbot_name' => trim($validated['chatbot_name']),
+            'website_domain' => $this->normalizeWebsiteDomain($validated['website_domain']),
+            'welcome_message' => trim($validated['welcome_message']),
+            'primary_color' => strtolower($validated['primary_color']),
+            'contact_url' => filled($validated['contact_url'] ?? null) ? trim($validated['contact_url']) : null,
+            'is_active' => $request->boolean('is_active'),
+            'conversation_logging_enabled' => $request->boolean('conversation_logging_enabled'),
+            'daily_request_limit' => (int) $validated['daily_request_limit'],
+            'gemini_model' => $chatbot->gemini_model ?: config('services.gemini.model', 'gemini-2.5-flash'),
+        ]);
+
+        if (filled($validated['gemini_api_key'] ?? null)) {
+            $chatbot->gemini_api_key = trim($validated['gemini_api_key']);
+        }
+
+        $chatbot->save();
+
+        // Attach legacy personal-site records once their legitimate tenant chatbot
+        // exists. The domain check prevents unrelated tenant data from being claimed.
+        $normalizedDomain = strtolower(trim((string) $chatbot->website_domain));
+        $normalizedDomain = preg_replace('#^https?://#', '', $normalizedDomain);
+        $normalizedDomain = rtrim($normalizedDomain, '/');
+        if ($user->isSuperAdmin() && ($normalizedDomain === 'faisalimtiaz.com' || $normalizedDomain === 'www.faisalimtiaz.com')) {
+            AiKnowledge::query()
+                ->whereNull('chatbot_id')
+                ->where(function ($query) use ($user) {
+                    $query->whereNull('user_id')->orWhere('user_id', $user->id);
+                })
+                ->update([
+                    'user_id' => $user->id,
+                    'chatbot_id' => $chatbot->id,
+                ]);
+        } else {
+            AiKnowledge::query()
+                ->where('user_id', $user->id)
+                ->whereNull('chatbot_id')
+                ->update(['chatbot_id' => $chatbot->id]);
+        }
+
+        return redirect()
+            ->route('marketing', ['tab' => 'ai-chatbot'])
+            ->with('marketing_success', 'AI Chatbot settings saved.');
+    }
+
+    public function testApiKey(Request $request): RedirectResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'gemini_api_key' => ['required', 'string', 'max:500'],
+        ]);
+
+        if ($validator->fails()) {
+            return back()
+                ->withErrors($validator)
+                ->withInput($request->except('gemini_api_key'));
+        }
+
+        $result = $this->geminiApi->testApiKey($validator->validated()['gemini_api_key']);
+        $flashKey = $result['ok'] ? 'marketing_success' : 'marketing_error';
+
+        return back()
+            ->with($flashKey, $result['message'])
+            ->withInput($request->except('gemini_api_key'));
+    }
+
+    private function rules(?AiChatbot $chatbot): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:120'],
+            'chatbot_name' => ['required', 'string', 'max:120'],
+            'website_domain' => [
+                'required',
+                'string',
+                'max:255',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $raw = trim((string) $value);
+                    $parts = parse_url(preg_match('#^https?://#i', $raw) ? $raw : 'https://'.$raw);
+                    $host = strtolower((string) ($parts['host'] ?? ''));
+                    $validHost = $host === 'localhost'
+                        || filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)
+                        || (bool) preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$/i', $host);
+
+                    if (! is_array($parts)
+                        || $host === ''
+                        || ! $validHost
+                        || isset($parts['user'], $parts['pass'], $parts['query'], $parts['fragment'])
+                        || (isset($parts['path']) && ! in_array($parts['path'], ['', '/'], true))
+                        || (isset($parts['port']) && ((int) $parts['port'] < 1 || (int) $parts['port'] > 65535))) {
+                        $fail('Enter a valid website hostname, such as example.com or localhost:8000.');
+                    }
+                },
+            ],
+            'gemini_api_key' => [
+                $chatbot?->hasGeminiApiKey() ? 'nullable' : 'required',
+                'string',
+                'max:500',
+            ],
+            'welcome_message' => ['required', 'string', 'max:2000'],
+            'primary_color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'contact_url' => ['nullable', 'url', 'max:2048'],
+            'is_active' => ['nullable', 'boolean'],
+            'conversation_logging_enabled' => ['nullable', 'boolean'],
+            'daily_request_limit' => ['required', 'integer', 'min:1', 'max:100000'],
+        ];
+    }
+
+    private function normalizeWebsiteDomain(string $value): string
+    {
+        $raw = trim($value);
+        $parts = parse_url(preg_match('#^https?://#i', $raw) ? $raw : 'https://'.$raw);
+        $host = strtolower(rtrim((string) ($parts['host'] ?? ''), '.'));
+
+        if ($host === '') {
+            return strtolower($raw);
+        }
+
+        return $host.(isset($parts['port']) ? ':'.(int) $parts['port'] : '');
+    }
+}

@@ -5,6 +5,10 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ContactRequest;
 use App\Jobs\SendMarketingEmailJob;
 use App\Jobs\StartMarketingCampaignJob;
+use App\Models\AiChatbot;
+use App\Models\AiConversationMessage;
+use App\Models\AiConversationSession;
+use App\Models\AiKnowledge;
 use App\Models\Contact;
 use App\Models\MarketingAccount;
 use App\Models\MarketingBillingSubscription;
@@ -1122,9 +1126,13 @@ class MainController extends Controller
             $activeTab = 'campaigns-create';
         }
 
-        if (! in_array($activeTab, ['dashboard', 'send', 'campaigns-create', 'campaigns-list', 'campaigns-detail', 'sent-emails', 'sent-email-detail', 'followups', 'followups-create', 'followups-edit', 'contacts', 'contacts-all', 'active-clients', 'leads-generate', 'leads', 'email-groups', 'contact-form', 'contact-form-detail', 'templates-create', 'templates-list', 'templates-edit', 'analytics', 'performance', 'settings'], true)) {
+        if (! in_array($activeTab, ['dashboard', 'send', 'campaigns-create', 'campaigns-list', 'campaigns-detail', 'sent-emails', 'sent-email-detail', 'followups', 'followups-create', 'followups-edit', 'contacts', 'contacts-all', 'active-clients', 'leads-generate', 'leads', 'email-groups', 'contact-form', 'contact-form-detail', 'templates-create', 'templates-list', 'templates-edit', 'analytics', 'performance', 'settings', 'ai-chatbot'], true)) {
             $activeTab = 'dashboard';
         }
+
+        $aiChatbotTab = in_array($request->query('ai_chatbot_tab'), ['settings', 'knowledge', 'installation', 'conversations'], true)
+            ? $request->query('ai_chatbot_tab')
+            : 'settings';
 
         if (in_array($activeTab, ['contact-form', 'contact-form-detail'], true) && ! Auth::user()?->isSuperAdmin()) {
             return redirect()
@@ -1285,6 +1293,23 @@ class MainController extends Controller
         $dashboardReplies = 0;
         $dashboardLeadConversionRate = 0;
         $dashboardLeadTotal = 0;
+        $aiChatbot = null;
+        $aiChatbotReady = true;
+        $knowledgeEntries = collect();
+        $knowledgeCategories = collect();
+        $editingKnowledge = null;
+        $knowledgeTotalCount = 0;
+        $knowledgeActiveCount = 0;
+        $conversationSessions = collect();
+        $selectedConversation = null;
+        $knowledgeSearch = is_string($request->query('knowledge_search')) ? trim($request->query('knowledge_search')) : '';
+        $knowledgeCategory = is_string($request->query('knowledge_category')) ? trim($request->query('knowledge_category')) : '';
+        $knowledgeCharacterCount = 0;
+        $knowledgeLimit = [
+            'entries' => 100,
+            'characters' => 100000,
+            'entry_characters' => 12000,
+        ];
 
         try {
             MarketingUnsubscribe::query()->limit(1)->exists();
@@ -2060,6 +2085,92 @@ class MainController extends Controller
             }
         }
 
+        if ($activeTab === 'ai-chatbot') {
+            try {
+                $aiChatbot = AiChatbot::query()
+                    ->where('user_id', Auth::id())
+                    ->first();
+
+                if ($aiChatbot) {
+                    $knowledgeTotalCount = $aiChatbot->knowledge()->count();
+                    $knowledgeActiveCount = $aiChatbot->knowledge()->active()->count();
+                }
+
+                if ($aiChatbot && $aiChatbotTab === 'knowledge') {
+                    $knowledgeQuery = AiKnowledge::query()
+                        ->forTenant(Auth::id(), $aiChatbot)
+                        ->when($knowledgeSearch !== '', function ($query) use ($knowledgeSearch) {
+                            $query->where(function ($query) use ($knowledgeSearch) {
+                                $query->where('title', 'like', '%'.$knowledgeSearch.'%')
+                                    ->orWhere('content', 'like', '%'.$knowledgeSearch.'%')
+                                    ->orWhere('category', 'like', '%'.$knowledgeSearch.'%');
+                            });
+                        })
+                        ->when($knowledgeCategory !== '', fn ($query) => $query->where('category', $knowledgeCategory));
+
+                    $knowledgeEntries = $knowledgeQuery
+                        ->orderByDesc('is_active')
+                        ->orderBy('category')
+                        ->orderBy('title')
+                        ->get();
+
+                    $knowledgeCategories = AiKnowledge::query()
+                        ->forTenant(Auth::id(), $aiChatbot)
+                        ->select('category')
+                        ->distinct()
+                        ->orderBy('category')
+                        ->pluck('category');
+
+                    $knowledgeCharacterCount = (int) ($aiChatbot->knowledge()
+                        ->selectRaw('COALESCE(SUM(CHAR_LENGTH(content)), 0) as total')
+                        ->value('total') ?: 0);
+
+                    $editingKnowledgeId = is_numeric($request->query('edit_knowledge'))
+                        ? (int) $request->query('edit_knowledge')
+                        : null;
+                    $editingKnowledge = $editingKnowledgeId
+                        ? AiKnowledge::query()
+                            ->forTenant(Auth::id(), $aiChatbot)
+                            ->whereKey($editingKnowledgeId)
+                            ->first()
+                        : null;
+                }
+
+                if ($aiChatbot && $aiChatbotTab === 'conversations') {
+                    $conversationSessions = AiConversationSession::query()
+                        ->forTenant(Auth::id(), $aiChatbot)
+                        ->select('ai_conversation_sessions.*')
+                        ->selectSub(
+                            AiConversationMessage::query()
+                                ->select('content')
+                                ->whereColumn('conversation_session_id', 'ai_conversation_sessions.id')
+                                ->where('role', 'user')
+                                ->oldest('created_at')
+                                ->limit(1),
+                            'first_visitor_question',
+                        )
+                        ->withCount('messages')
+                        ->latest('last_activity_at')
+                        ->limit(50)
+                        ->get();
+
+                    $conversationId = is_numeric($request->query('conversation_id'))
+                        ? (int) $request->query('conversation_id')
+                        : null;
+                    $selectedConversation = $conversationId
+                        ? AiConversationSession::query()
+                            ->forTenant(Auth::id(), $aiChatbot)
+                            ->with(['messages' => fn ($query) => $query->orderBy('created_at')->orderBy('id')])
+                            ->whereKey($conversationId)
+                            ->first()
+                        : null;
+                }
+            } catch (\Throwable $exception) {
+                report($exception);
+                $aiChatbotReady = false;
+            }
+        }
+
         return view('marketing', [
             'activeTab' => $activeTab,
             'marketingPlan' => $marketingPlan,
@@ -2187,6 +2298,20 @@ class MainController extends Controller
             'dashboardReplies' => $dashboardReplies,
             'dashboardLeadConversionRate' => $dashboardLeadConversionRate,
             'dashboardLeadTotal' => $dashboardLeadTotal,
+            'aiChatbot' => $aiChatbot,
+            'aiChatbotReady' => $aiChatbotReady,
+            'aiChatbotTab' => $aiChatbotTab,
+            'knowledgeEntries' => $knowledgeEntries,
+            'knowledgeCategories' => $knowledgeCategories,
+            'editingKnowledge' => $editingKnowledge,
+            'knowledgeTotalCount' => $knowledgeTotalCount,
+            'knowledgeActiveCount' => $knowledgeActiveCount,
+            'conversationSessions' => $conversationSessions,
+            'selectedConversation' => $selectedConversation,
+            'knowledgeSearch' => $knowledgeSearch,
+            'knowledgeCategory' => $knowledgeCategory,
+            'knowledgeCharacterCount' => $knowledgeCharacterCount,
+            'knowledgeLimit' => $knowledgeLimit,
             'dashboardPeriod' => $dashboardPeriodDays,
             'dashboardPeriodLabel' => $dashboardPeriodLabel,
             'dashboardPeriodOptions' => $dashboardPeriodOptions,

@@ -109,6 +109,8 @@
         @yield('content')
     </main>
 
+    @include('components.ai-chatbot')
+
     @include('_layout.footer')
 
     <script>

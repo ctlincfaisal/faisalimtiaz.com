@@ -31,4 +31,16 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'gemini' => [
+        'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
+        'public_id' => env('GEMINI_CHATBOT_PUBLIC_ID'),
+        'daily_request_limit' => (int) env('AI_CHATBOT_DAILY_REQUEST_LIMIT', 100),
+        'limits' => [
+            'global_per_minute' => (int) env('AI_CHATBOT_GLOBAL_PER_MINUTE', 60),
+            'visitor_per_minute' => (int) env('AI_CHATBOT_VISITOR_PER_MINUTE', 10),
+            'chatbot_per_minute' => (int) env('AI_CHATBOT_PER_CHATBOT_PER_MINUTE', 30),
+            'owner_per_minute' => (int) env('AI_CHATBOT_OWNER_PER_MINUTE', 120),
+        ],
+    ],
+
 ];

@@ -162,6 +162,8 @@
 
     @yield('content')
 
+    @include('components.ai-chatbot')
+
     <!-- ========== FOOTER ========== -->
     <footer class="bg-white px-5 py-5 text-neutral-900 sm:px-10 dark:bg-black dark:text-neutral-100 lg:px-6">
         <div class="mx-auto max-w-7xl">

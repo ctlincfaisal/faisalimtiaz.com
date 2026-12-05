@@ -15,7 +15,10 @@ return [
     |
     */
 
-    'paths' => ['api/*', 'sanctum/csrf-cookie', 'analytics/*'],
+    // Chatbot CORS is handled per chatbot by EnsureChatbotOriginAllowed.
+    // Keep the generic API paths separate so they do not receive wildcard
+    // access when the embeddable widget is used on a customer domain.
+    'paths' => ['api/user', 'api/getallcontacts', 'sanctum/csrf-cookie', 'analytics/*'],
 
     'allowed_methods' => ['*'],
 

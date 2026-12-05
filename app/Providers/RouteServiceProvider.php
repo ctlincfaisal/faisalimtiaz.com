@@ -32,6 +32,10 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->ip());
         });
 
+        RateLimiter::for('chatbot', function (Request $request) {
+            return Limit::perMinute(20)->by($request->ip().'|'.$request->route('publicId'));
+        });
+
         $this->routes(function () {
             Route::middleware('api')
                 ->prefix('api')
