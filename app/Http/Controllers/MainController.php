@@ -1115,6 +1115,7 @@ class MainController extends Controller
         }
 
         $marketingPlan = $this->marketingPlan();
+        $aiChatbotAvailable = Auth::user()?->hasPaidMarketingPlan() ?? false;
 
         $activeTab = $request->query('tab', $request->routeIs('marketing.contact-form.show') ? 'contact-form-detail' : ($request->routeIs('marketing.contact-form') ? 'contact-form' : 'dashboard'));
 
@@ -2175,6 +2176,7 @@ class MainController extends Controller
             'activeTab' => $activeTab,
             'marketingPlan' => $marketingPlan,
             'marketingPlanLimits' => $marketingPlan['limits'] ?? [],
+            'aiChatbotAvailable' => $aiChatbotAvailable,
             'databaseReady' => $databaseReady,
             'emailsSent' => $marketingEmails->sum('recipient_count'),
             'emailsOpened' => $marketingEmails->sum(fn ($email) => $email->opens->whereNotNull('opened_at')->count()),

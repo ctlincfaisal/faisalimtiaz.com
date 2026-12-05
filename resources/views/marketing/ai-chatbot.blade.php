@@ -2,6 +2,7 @@
     @php
         $aiChatbot = $aiChatbot ?? null;
         $aiChatbotReady = $aiChatbotReady ?? true;
+        $aiChatbotAvailable = $aiChatbotAvailable ?? false;
         $defaultWelcomeMessage = "Hi! 👋 I'm your AI assistant. Ask me anything about our business, services, or how we can help.";
         $defaultPrimaryColor = '#10b981';
     @endphp
@@ -24,6 +25,20 @@
         @endif
     </div>
 
+    @if (! $aiChatbotAvailable)
+        <section class="{{ $card }} mt-7 p-6 sm:p-8">
+            <div class="flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-start gap-4">
+                    <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"><i class="bi bi-lock-fill"></i></span>
+                    <div>
+                        <h2 class="text-xl font-semibold text-slate-950 dark:text-white">Unlock AI Chatbot</h2>
+                        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-500 dark:text-slate-400">AI Chatbot is available on paid plans. Subscribe to Growth or Scale to configure your assistant and connect it to your website.</p>
+                    </div>
+                </div>
+                <a href="{{ route('marketing', ['tab' => 'settings', 'settings_tab' => 'billing']) }}" class="inline-flex shrink-0 items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-700"><i class="bi bi-stars"></i> View paid plans</a>
+            </div>
+        </section>
+    @else
     <nav class="mt-7 flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800" aria-label="AI Chatbot sections">
         @foreach (['settings' => 'Settings', 'knowledge' => 'Knowledge Base', 'conversations' => 'Conversations', 'installation' => 'Installation'] as $tabKey => $tabLabel)
             <a href="{{ route('marketing', ['tab' => 'ai-chatbot', 'ai_chatbot_tab' => $tabKey]) }}" class="border-b-2 px-3 py-3 text-sm font-medium transition {{ $aiChatbotTab === $tabKey ? 'border-emerald-600 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300' : 'border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-slate-200' }}" @if ($aiChatbotTab === $tabKey) aria-current="page" @endif>
@@ -187,5 +202,6 @@
         @include('marketing.ai-chatbot-conversations')
     @elseif ($aiChatbotTab === 'installation')
         @include('marketing.ai-chatbot-installation')
+    @endif
     @endif
 </div>

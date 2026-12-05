@@ -324,6 +324,12 @@
             background-color: var(--dashboard-green-strong) !important;
         }
 
+        .marketing-dashboard .ai-chatbot-nav-item:hover,
+        .marketing-dashboard .ai-chatbot-nav-item:focus-visible {
+            background-color: var(--dashboard-green-soft) !important;
+            color: var(--dashboard-green-dark) !important;
+        }
+
         .marketing-dashboard [class*="text-emerald-700"],
         .marketing-dashboard [class*="text-emerald-600"],
         .marketing-dashboard [class*="text-emerald-500"] {
@@ -1076,6 +1082,7 @@
     $currentUser = auth()->user();
     $marketingPlan = $marketingPlan ?? config('marketing.plans.'.($currentUser?->account?->plan ?: 'free'), config('marketing.plans.free'));
     $marketingPlanLimits = $marketingPlanLimits ?? ($marketingPlan['limits'] ?? []);
+    $aiChatbotAvailable = $aiChatbotAvailable ?? ($currentUser?->hasPaidMarketingPlan() ?? false);
 @endphp
 
 <section id="marketingWorkspace" class="flex h-screen overflow-hidden">
@@ -1187,10 +1194,18 @@
                     <span>Contact Form</span>
                 </a>
             @endif
-            <a class="{{ $navBase }} {{ $activeTab === 'ai-chatbot' ? $navActive : '' }}" href="{{ route('marketing', ['tab' => 'ai-chatbot']) }}" @if ($activeTab === 'ai-chatbot') aria-current="page" @endif>
-                <i class="bi bi-chat-dots"></i>
-                <span>AI Chatbot</span>
-            </a>
+            @if ($aiChatbotAvailable)
+                <a class="ai-chatbot-nav-item {{ $navBase }} {{ $activeTab === 'ai-chatbot' ? $navActive : '' }}" href="{{ route('marketing', ['tab' => 'ai-chatbot']) }}" @if ($activeTab === 'ai-chatbot') aria-current="page" @endif>
+                    <i class="bi bi-chat-dots"></i>
+                    <span>AI Chatbot</span>
+                </a>
+            @else
+                <a class="ai-chatbot-nav-item {{ $navBase }}" href="{{ route('marketing', ['tab' => 'ai-chatbot']) }}">
+                    <i class="bi bi-chat-dots"></i>
+                    <span>AI Chatbot</span>
+                    <i class="bi bi-lock-fill ml-auto text-xs text-slate-400 dark:text-slate-500" aria-label="Paid plan required"></i>
+                </a>
+            @endif
             <a class="{{ $navBase }} {{ $activeTab === 'settings' ? $navActive : '' }}" href="{{ route('marketing', ['tab' => 'settings', 'settings_tab' => 'websites']) }}">
                 <i class="bi bi-gear"></i>
                 <span>Settings</span>

@@ -75,4 +75,11 @@ class User extends Authenticatable
     {
         return $this->isAdmin();
     }
+
+    public function hasPaidMarketingPlan(): bool
+    {
+        $planKey = $this->account?->plan ?: 'free';
+
+        return (float) config('marketing.plans.'.$planKey.'.price', 0) > 0;
+    }
 }

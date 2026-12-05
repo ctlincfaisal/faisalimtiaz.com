@@ -6,6 +6,7 @@ use App\Http\Controllers\AiKnowledgeController;
 use App\Http\Controllers\AiConversationController;
 use App\Http\Controllers\EmbeddedChatbotController;
 use App\Http\Controllers\MainController;
+use App\Http\Middleware\EnsurePaidAiChatbot;
 
 /*
 |--------------------------------------------------------------------------
@@ -92,13 +93,17 @@ Route::middleware('marketing.auth')->group(function () {
     Route::post('marketing/onboarding/signature', [MainController::class, 'saveMarketingOnboardingSignature'])->name('marketing.onboarding.signature');
     Route::post('marketing/onboarding/finish', [MainController::class, 'finishMarketingOnboarding'])->name('marketing.onboarding.finish');
     Route::get('marketing/app', [MainController::class, 'marketing'])->name('marketing');
-    Route::post('marketing/ai-chatbot', [AiChatbotController::class, 'update'])->name('marketing.ai-chatbot.update');
-    Route::post('marketing/ai-chatbot/test-key', [AiChatbotController::class, 'testApiKey'])->name('marketing.ai-chatbot.test-key');
-    Route::post('marketing/ai-chatbot/knowledge', [AiKnowledgeController::class, 'store'])->name('marketing.ai-chatbot.knowledge.store');
-    Route::patch('marketing/ai-chatbot/knowledge/{entry}', [AiKnowledgeController::class, 'update'])->name('marketing.ai-chatbot.knowledge.update');
-    Route::delete('marketing/ai-chatbot/knowledge/{entry}', [AiKnowledgeController::class, 'destroy'])->name('marketing.ai-chatbot.knowledge.destroy');
-    Route::patch('marketing/ai-chatbot/knowledge/{entry}/toggle', [AiKnowledgeController::class, 'toggle'])->name('marketing.ai-chatbot.knowledge.toggle');
-    Route::delete('marketing/ai-chatbot/conversations/{conversation}', [AiConversationController::class, 'destroy'])->name('marketing.ai-chatbot.conversations.destroy');
+    Route::middleware(EnsurePaidAiChatbot::class)->group(function () {
+        Route::post('marketing/ai-chatbot', [AiChatbotController::class, 'update'])->name('marketing.ai-chatbot.update');
+        Route::post('marketing/ai-chatbot/test-key', [AiChatbotController::class, 'testApiKey'])->name('marketing.ai-chatbot.test-key');
+        Route::post('marketing/ai-chatbot/knowledge', [AiKnowledgeController::class, 'store'])->name('marketing.ai-chatbot.knowledge.store');
+        Route::patch('marketing/ai-chatbot/knowledge/{entry}', [AiKnowledgeController::class, 'update'])->name('marketing.ai-chatbot.knowledge.update');
+        Route::delete('marketing/ai-chatbot/knowledge/{entry}', [AiKnowledgeController::class, 'destroy'])->name('marketing.ai-chatbot.knowledge.destroy');
+        Route::patch('marketing/ai-chatbot/knowledge/{entry}/toggle', [AiKnowledgeController::class, 'toggle'])->name('marketing.ai-chatbot.knowledge.toggle');
+        Route::post('marketing/ai-chatbot/knowledge/sitemap/preview', [AiKnowledgeController::class, 'previewSitemap'])->name('marketing.ai-chatbot.knowledge.sitemap.preview');
+        Route::post('marketing/ai-chatbot/knowledge/sitemap/import', [AiKnowledgeController::class, 'importSitemap'])->name('marketing.ai-chatbot.knowledge.sitemap.import');
+        Route::delete('marketing/ai-chatbot/conversations/{conversation}', [AiConversationController::class, 'destroy'])->name('marketing.ai-chatbot.conversations.destroy');
+    });
     Route::get('marketing/dashboard/live-visitors', [MainController::class, 'marketingLiveVisitors'])->name('marketing.dashboard.live-visitors');
     Route::get('marketing/contact-form', [MainController::class, 'marketing'])->name('marketing.contact-form');
     Route::get('marketing/contact-form/{contact}', [MainController::class, 'marketing'])->name('marketing.contact-form.show');

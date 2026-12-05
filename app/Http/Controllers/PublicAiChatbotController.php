@@ -17,7 +17,7 @@ class PublicAiChatbotController extends Controller
             ->where('is_active', true)
             ->first();
 
-        if (! $chatbot) {
+        if (! $chatbot || ($chatbot->user?->account && ! $chatbot->user->hasPaidMarketingPlan())) {
             return response()->json(['message' => 'This chatbot is not available.'], 404)
                 ->header('Cache-Control', 'no-store');
         }

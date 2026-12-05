@@ -40,6 +40,14 @@ class AiChatbotService
             ];
         }
 
+        if ($chatbot->user?->account && ! $chatbot->user->hasPaidMarketingPlan()) {
+            return [
+                'ok' => false,
+                'status' => 404,
+                'message' => 'This chatbot is not available.',
+            ];
+        }
+
         $message = trim($message);
         if ($message === '' || mb_strlen($message) > self::MAX_MESSAGE_CHARACTERS) {
             return [
