@@ -1698,6 +1698,9 @@
                         @endforelse
                     </div>
 
+                    @if ($sentEmails instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator && $sentEmails->hasPages())
+                        <div class="mt-5">{{ $sentEmails->links() }}</div>
+                    @endif
                     @php
                         $sentEmailModalData = $sentEmails->mapWithKeys(function ($email) {
                             $deliveryStatus = $email->delivery_status ?: ($email->sent_at ? 'delivered' : 'failed');
@@ -2183,6 +2186,9 @@
                             <div class="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">No follow-up emails scheduled yet.</div>
                         @endforelse
                     </div>
+                    @if ($followupEmails instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator && $followupEmails->hasPages())
+                        <div class="mt-5">{{ $followupEmails->links() }}</div>
+                    @endif
                 @elseif ($activeTab === 'contacts-all')
                     @include('marketing.all-contacts', ['allContacts' => $allContacts, 'allContactCategories' => $allContactCategories, 'allContactsReady' => $allContactsReady])
                 @elseif ($activeTab === 'active-clients')
@@ -2393,6 +2399,9 @@
                             @endforelse
                         </div>
                     </div>
+                    @if ($contactFormEntries instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator && $contactFormEntries->hasPages())
+                        <div class="mt-5">{{ $contactFormEntries->links() }}</div>
+                    @endif
                 @elseif ($activeTab === 'contact-form-detail')
                     <div class="flex flex-col justify-between gap-4 md:flex-row md:items-start">
                         <div>

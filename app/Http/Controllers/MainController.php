@@ -32,6 +32,7 @@ use App\Models\User;
 use App\Models\WebsiteClick;
 use App\Models\WebsiteVisit;
 use App\Services\MarketingDashboardService;
+use App\Services\MarketingPortalQueries;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Carbon;
@@ -1150,6 +1151,7 @@ class MainController extends Controller
         $selectedRecipientStatuses = collect();
         $recipientSort = 'email';
         $sentEmails = collect();
+        $sentEmailTotal = 0;
         $sentEmailSearch = is_string($request->query('sent_search')) ? trim($request->query('sent_search')) : '';
         $sentEmailStatusOptions = ['delivered', 'pending', 'failed'];
         $sentEmailStatus = in_array($request->query('sent_status'), $sentEmailStatusOptions, true) ? $request->query('sent_status') : '';
@@ -1337,17 +1339,21 @@ class MainController extends Controller
             Schema::hasColumn('marketing_templates', 'subject_options') || throw new \RuntimeException('Marketing template subject options column is missing.');
             WebsiteVisit::query()->limit(1)->exists();
             WebsiteClick::query()->limit(1)->exists();
+            if (in_array($activeTab, ['analytics', 'performance', 'settings'], true)) {
             $connectedWebsites = ConnectedWebsite::query()->latest()->get();
-            if ($connectedWebsites->isNotEmpty()) {
+            if ($activeTab === 'settings' && $connectedWebsites->isNotEmpty()) {
                 $connectedWebsiteLiveIds = WebsiteVisit::query()
                     ->whereIn('connected_website_id', $connectedWebsites->pluck('id'))
                     ->whereNotNull('connected_website_id')
                     ->distinct()
                     ->pluck('connected_website_id');
             }
+            }
+            if (in_array($activeTab, ['settings', 'send', 'campaigns-create', 'followups-create', 'followups-edit'], true)) {
             $mailServices = MarketingMailService::query()->where('is_active', true)->latest()->get();
             $signatures = MarketingSignature::query()->where('is_active', true)->latest()->get();
-            if (Auth::user()?->marketing_account_id) {
+            }
+            if ($activeTab === 'settings' && Auth::user()?->marketing_account_id) {
                 $teamMembers = User::query()
                     ->where('marketing_account_id', Auth::user()->marketing_account_id)
                     ->orderByRaw("role = 'super_admin' desc")
@@ -1361,11 +1367,19 @@ class MainController extends Controller
             $analyticsWindowStart = now()->startOfDay()->subDays($dashboardPeriodDays - 1);
             Schema::hasColumn('website_visits', 'country') || throw new \RuntimeException('Website visit location columns are missing.');
             Schema::hasColumn('website_visits', 'last_seen_at') || throw new \RuntimeException('Website visit online status column is missing.');
-            $marketingEmails = MarketingEmail::with(['opens', 'campaign', 'campaignStep.template', 'mailService', 'signature'])->latest('sent_at')->get();
-            $templates = MarketingTemplate::latest()->get();
-            $followupEmails = MarketingFollowupEmail::with(['opens', 'originalEmail.campaign', 'template', 'mailService', 'signature'])->latest('scheduled_at')->get();
-            $sentEmails = $marketingEmails;
+            if (in_array($activeTab, ['active-clients', 'contacts-all', 'contacts'], true)) {
+                $marketingEmails = MarketingEmail::with(['opens', 'campaign', 'campaignStep.template', 'mailService', 'signature'])->latest('sent_at')->get();
+                $followupEmails = MarketingFollowupEmail::with(['opens', 'originalEmail.campaign', 'template', 'mailService', 'signature'])->latest('scheduled_at')->get();
+            }
+            if (in_array($activeTab, ['send', 'campaigns-create', 'templates-list', 'templates-edit', 'followups-create', 'followups-edit', 'active-clients', 'contacts-all'], true)) {
+                $templates = MarketingTemplate::latest()->get();
+            }
+            if ($activeTab === 'followups') {
+                $followupEmails = MarketingFollowupEmail::with(['opens', 'originalEmail.campaign', 'template', 'mailService', 'signature'])->latest('scheduled_at')->paginate(50)->withQueryString();
+            }
 
+            if ($activeTab === 'sent-emails') {
+            $sentEmailTotal = MarketingEmail::query()->count();
             $sentEmailDateValidator = Validator::make([
                 'sent_from' => $sentEmailFrom,
                 'sent_to' => $sentEmailTo,
@@ -1381,24 +1395,12 @@ class MainController extends Controller
             if ($sentEmailDateValidator->fails()) {
                 $sentEmailDateErrors = $sentEmailDateValidator->errors()->all();
             } else {
-                $sentEmails = $marketingEmails->filter(function ($email) use ($sentEmailSearch, $sentEmailStatus, $sentEmailOpened, $sentEmailFrom, $sentEmailTo) {
-                    $deliveryStatus = $email->delivery_status ?: ($email->sent_at ? 'delivered' : 'failed');
-                    $opened = $email->opens->contains(fn ($open) => filled($open->opened_at));
-                    $sentAt = $email->sent_at ?: $email->created_at;
-                    $sentDate = $sentAt?->toDateString();
-                    $searchText = strtolower(implode(' ', array_filter([
-                        $email->subject,
-                        $email->campaign?->name,
-                        ...collect($email->recipients ?: [])->all(),
-                    ])));
-
-                    return ($sentEmailSearch === '' || Str::contains($searchText, strtolower($sentEmailSearch)))
-                        && ($sentEmailStatus === '' || $deliveryStatus === $sentEmailStatus)
-                        && ($sentEmailOpened === '' || ($sentEmailOpened === 'opened' ? $opened : ! $opened))
-                        && ($sentEmailFrom === '' || ($sentDate !== null && $sentDate >= $sentEmailFrom))
-                        && ($sentEmailTo === '' || ($sentDate !== null && $sentDate <= $sentEmailTo));
-                })->values();
+                $sentEmails = app(MarketingPortalQueries::class)->sentEmails(
+                    $sentEmailSearch, $sentEmailStatus, $sentEmailOpened, $sentEmailFrom, $sentEmailTo,
+                );
             }
+            }
+            if ($activeTab === 'analytics') {
             $websiteVisitsTotal = WebsiteVisit::exceptOwnTraffic()
                 ->when($selectedWebsite, fn ($query) => $query->where('connected_website_id', $selectedWebsite->id))
                 ->where('visited_at', '>=', $analyticsWindowStart)
@@ -1452,78 +1454,17 @@ class MainController extends Controller
                 ->take(8)
                 ->get();
 
-            $analyticsVisits = WebsiteVisit::query()
-                ->exceptOwnTraffic()
-                ->when($selectedWebsite, fn ($query) => $query->where('connected_website_id', $selectedWebsite->id))
-                ->where('visited_at', '>=', $analyticsWindowStart)
-                ->get(['visited_at', 'last_seen_at', 'session_id', 'referrer', 'device_type', 'country']);
-
-            $analyticsDays = collect(range($dashboardPeriodDays - 1, 0))->map(fn ($daysAgo) => now()->startOfDay()->subDays($daysAgo));
-            $analyticsTrend = $analyticsDays->map(function (Carbon $day) use ($analyticsVisits) {
-                $dayKey = $day->toDateString();
-                $dayVisits = $analyticsVisits->filter(fn ($visit) => optional($visit->visited_at)->toDateString() === $dayKey);
-
-                return [
-                    'label' => $day->format('M j'),
-                    'visitors' => $dayVisits->pluck('session_id')->filter()->unique()->count(),
-                    'pageviews' => $dayVisits->count(),
-                ];
-            })->values();
-
-            $sourceCounts = [
-                'Organic search' => 0,
-                'Email campaigns' => 0,
-                'Direct' => 0,
-                'Referrals' => 0,
-                'Social' => 0,
-            ];
-            foreach ($analyticsVisits as $visit) {
-                $referrer = strtolower((string) $visit->referrer);
-                $source = match (true) {
-                    $referrer === '' => 'Direct',
-                    Str::contains($referrer, ['google.', 'bing.', 'yahoo.', 'duckduckgo.']) => 'Organic search',
-                    Str::contains($referrer, ['utm_source=email', 'mail.google.', 'mail.yahoo.', 'outlook.']) => 'Email campaigns',
-                    Str::contains($referrer, ['facebook.', 'instagram.', 'linkedin.', 'twitter.', 'x.com', 'tiktok.']) => 'Social',
-                    default => 'Referrals',
-                };
-                $sourceCounts[$source]++;
+            $summary = app(MarketingPortalQueries::class)->analytics($selectedWebsite?->id, $dashboardPeriodDays);
+            $analyticsTrend = $summary['trend'];
+            $trafficSources = $summary['sources'];
+            $deviceBreakdown = $summary['devices'];
+            $countryBreakdown = $summary['countries'];
+            $analyticsAvgSessionSeconds = $summary['duration'];
             }
-            $sourceTotal = max(array_sum($sourceCounts), 1);
-            $trafficSources = collect($sourceCounts)->map(fn ($count, $name) => [
-                'name' => $name,
-                'count' => $count,
-                'percentage' => (int) round(($count / $sourceTotal) * 100),
-            ])->sortByDesc('count')->values();
-
-            $deviceCounts = $analyticsVisits->groupBy(fn ($visit) => ucfirst(strtolower((string) ($visit->device_type ?: 'Unknown'))))
-                ->map->count()
-                ->sortDesc();
-            $deviceTotal = max($deviceCounts->sum(), 1);
-            $deviceBreakdown = $deviceCounts->map(fn ($count, $name) => [
-                'name' => $name,
-                'count' => $count,
-                'percentage' => (int) round(($count / $deviceTotal) * 100),
-            ])->values();
-
-            $countryCounts = $analyticsVisits->filter(fn ($visit) => filled($visit->country))
-                ->groupBy('country')
-                ->map->count()
-                ->sortDesc();
-            $countryTotal = max($countryCounts->sum(), 1);
-            $countryBreakdown = $countryCounts->take(5)->map(fn ($count, $name) => [
-                'name' => $name,
-                'count' => $count,
-                'percentage' => (int) round(($count / $countryTotal) * 100),
-            ])->values();
-
-            $sessionDurations = $analyticsVisits
-                ->filter(fn ($visit) => $visit->visited_at && $visit->last_seen_at)
-                ->map(fn ($visit) => max(0, $visit->visited_at->diffInSeconds($visit->last_seen_at)))
-                ->filter(fn ($seconds) => $seconds > 0)
-                ->values();
-            $analyticsAvgSessionSeconds = $sessionDurations->isNotEmpty() ? (int) round($sessionDurations->avg()) : 0;
-            $contactFormEntries = Contact::latest()->get();
-            $contactFormCount = $contactFormEntries->count();
+            if (in_array($activeTab, ['contact-form', 'contact-form-detail'], true)) {
+                $contactFormCount = Contact::query()->count();
+                $contactFormEntries = Contact::latest()->paginate(50)->withQueryString();
+            }
             $selectedContactFormEntry = $activeTab === 'contact-form-detail'
                 ? Contact::find($request->route('contact'))
                 : null;
@@ -1594,6 +1535,7 @@ class MainController extends Controller
                 $recipientSort = 'email';
             }
 
+            if ($activeTab === 'contacts') {
             $contacts = $marketingEmails
                 ->pluck('recipients')
                 ->flatten()
@@ -1616,52 +1558,8 @@ class MainController extends Controller
                 })
                 ->groupBy('recipient')
                 ->map(fn ($deliveryResults) => $deliveryResults->pluck('delivered')->contains(true));
-
-            $dashboardWindowStart = now()->startOfDay()->subDays($dashboardPeriodDays - 1);
-            $dashboardPeriodEmails = $marketingEmails->filter(fn ($email) => optional($email->sent_at)->greaterThanOrEqualTo($dashboardWindowStart));
-            $dashboardEmailsSent = (int) $dashboardPeriodEmails->sum(fn ($email) => $email->sent_count ?: $email->recipient_count);
-            $dashboardEstimatedOpens = (int) $dashboardPeriodEmails->sum(fn ($email) => $email->opens->whereNotNull('opened_at')->count());
-
-            $dashboardEmailTrend = collect(range($dashboardPeriodDays - 1, 0))->map(function ($daysAgo) use ($marketingEmails, $dashboardWindowStart) {
-                $day = $dashboardWindowStart->copy()->addDays(29 - $daysAgo);
-                $dayEmails = $marketingEmails->filter(fn ($email) => optional($email->sent_at)->toDateString() === $day->toDateString());
-
-                return [
-                    'label' => $day->format('M j'),
-                    'sent' => (int) $dayEmails->sum(fn ($email) => $email->sent_count ?: $email->recipient_count),
-                    'opened' => (int) $dayEmails->sum(fn ($email) => $email->opens->filter(fn ($open) => optional($open->opened_at)->toDateString() === $day->toDateString())->count()),
-                ];
-            })->values();
-
-            if (Schema::hasTable('marketing_leads')) {
-                $dashboardLeads = MarketingLead::query()
-                    ->where('created_at', '>=', $dashboardWindowStart)
-                    ->get(['status', 'segment']);
-                $dashboardLeadTotal = $dashboardLeads->count();
-                $dashboardReplies = $dashboardLeads->where('status', 'replied')->count();
-                $dashboardLeadConversionRate = $dashboardLeadTotal > 0 ? round(($dashboardReplies / $dashboardLeadTotal) * 100, 1) : 0;
-                $dashboardLeadCategories = $dashboardLeads
-                    ->groupBy(fn ($lead) => trim((string) $lead->segment) ?: 'Uncategorized')
-                    ->map(function ($leads, $name) {
-                        $total = $leads->count();
-                        $replied = $leads->where('status', 'replied')->count();
-                        $conversion = $total > 0 ? round(($replied / $total) * 100, 1) : 0;
-
-                        return [
-                            'name' => $name,
-                            'total' => $total,
-                            'conversion' => $conversion,
-                            'trend' => $replied > 0 ? '+'.$replied.' replied' : 'No replies yet',
-                            'trend_positive' => $replied > 0,
-                        ];
-                    })
-                    ->sortByDesc('conversion')
-                    ->take(5)
-                    ->values();
             }
 
-            $dashboardCountryBreakdown = $countryBreakdown->take(4)->values();
-            $dashboardTopPages = $topPages->take(4)->values();
         } catch (\Throwable $exception) {
             $databaseReady = false;
             $activeTab = in_array($activeTab, ['templates-edit', 'sent-email-detail', 'followups-create', 'followups-edit'], true)
@@ -1902,9 +1800,10 @@ class MainController extends Controller
 
                 $leadTotal = MarketingLead::query()->count();
                 $newLeadTotal = MarketingLead::query()->where('status', 'new')->count();
+                $segmentTotals = MarketingLead::query()->selectRaw('segment, COUNT(*) as total')->groupBy('segment')->pluck('total', 'segment');
                 $leadSegmentCounts = $leadSegments->map(fn ($segment) => [
                     'name' => $segment->name,
-                    'count' => MarketingLead::query()->where('segment', $segment->name)->count(),
+                    'count' => (int) ($segmentTotals[$segment->name] ?? 0),
                 ]);
                 [$leadSortColumn, $leadSortDirection] = $leadSortOptions[$leadSort];
                 $leadPageSize = $leadPerPage === 'all' ? max((clone $leadQuery)->count(), 1) : (int) $leadPerPage;
@@ -1913,7 +1812,19 @@ class MainController extends Controller
                     ->orderBy('id', $leadSortDirection)
                     ->paginate($leadPageSize, ['*'], 'page', $leadPerPage === 'all' ? 1 : null)
                     ->withQueryString();
-                $leadEmailHistory = $this->marketingLeadEmailHistory($marketingEmails, $followupEmails);
+                if ($activeTab === 'leads' && $marketingLeads->isNotEmpty()) {
+                    $addresses = $marketingLeads->pluck('email')->filter()->unique();
+                    $forDisplayedLeads = function ($query) use ($addresses) {
+                        foreach ($addresses as $address) {
+                            $query->orWhereJsonContains('recipients', $address);
+                        }
+                    };
+                    $leadEmails = MarketingEmail::query()->where($forDisplayedLeads)
+                        ->with(['opens', 'campaign', 'mailService', 'signature'])->latest('sent_at')->get();
+                    $leadFollowups = MarketingFollowupEmail::query()->where($forDisplayedLeads)
+                        ->with(['opens', 'originalEmail.campaign', 'template', 'mailService', 'signature'])->latest('sent_at')->get();
+                    $leadEmailHistory = $this->marketingLeadEmailHistory($leadEmails, $leadFollowups);
+                }
             } catch (\Throwable $exception) {
                 report($exception);
                 $leadsReady = false;
@@ -1957,13 +1868,13 @@ class MainController extends Controller
                     };
                     $campaigns = $campaignQuery->orderBy($campaignSortColumn, $campaignSortDirection)
                         ->orderBy('id', $campaignSortDirection)
-                        ->paginate((int) $campaignPerPage, ['*'], 'page')
+                        ->paginate((int) $campaignPerPage, ['id', 'name', 'description', 'audience_type', 'audience_segment', 'status', 'recipient_count', 'sent_count', 'sequence_count', 'pending_emails', 'created_at', 'scheduled_at'], 'page')
                         ->withQueryString();
-                    $campaignEmails = $marketingEmails->filter(fn ($email) => filled($email->marketing_campaign_id));
                     $campaignListStats = [
                         'campaigns' => MarketingCampaign::query()->count(),
-                        'sent' => (int) $campaignEmails->sum('sent_count'),
-                        'opened' => (int) $campaignEmails->sum(fn ($email) => $email->opens->whereNotNull('opened_at')->count()),
+                        'sent' => (int) MarketingEmail::query()->whereNotNull('marketing_campaign_id')->sum('sent_count'),
+                        'opened' => MarketingEmailOpen::query()->whereNotNull('opened_at')
+                            ->whereIn('marketing_email_id', MarketingEmail::query()->whereNotNull('marketing_campaign_id')->select('id'))->count(),
                     ];
                 } elseif ($activeTab === 'campaigns-create') {
                     $campaigns = MarketingCampaign::query()->latest()->take(20)->get();
@@ -2251,7 +2162,7 @@ class MainController extends Controller
             'recentEmails' => $marketingEmails->take(5),
             'pendingEmails' => $marketingEmails->where('delivery_status', 'pending')->values(),
             'sentEmails' => $sentEmails,
-            'sentEmailTotal' => $marketingEmails->count(),
+            'sentEmailTotal' => $sentEmailTotal,
             'sentEmailSearch' => $sentEmailSearch,
             'sentEmailStatus' => $sentEmailStatus,
             'sentEmailStatusOptions' => $sentEmailStatusOptions,
