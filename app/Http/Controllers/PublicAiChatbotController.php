@@ -33,6 +33,7 @@ class PublicAiChatbotController extends Controller
             'chatbot_name' => $chatbot->chatbot_name,
             'primary_color' => $primaryColor,
             'welcome_message' => $chatbot->welcome_message,
+            'suggested_questions' => $chatbot->suggestedQuestions(),
             'contact_url' => $contactUrl,
             'privacy_notice' => $chatbot->conversation_logging_enabled
                 ? 'Messages may be stored for up to 30 days and processed by an AI provider.'

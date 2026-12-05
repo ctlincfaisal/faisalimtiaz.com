@@ -14,6 +14,7 @@
         'chatbot_name' => $aiChatbot->chatbot_name,
         'primary_color' => $aiChatbot->primary_color,
         'welcome_message' => $aiChatbot->welcome_message,
+        'suggested_questions' => $aiChatbot->suggestedQuestions(),
         'contact_url' => $aiChatbot->contact_url,
         'privacy_notice' => $aiChatbot->conversation_logging_enabled
             ? 'Messages may be stored for up to 30 days and processed by an AI provider.'

@@ -105,6 +105,15 @@
                         <textarea id="aiChatbotWelcome" name="welcome_message" rows="4" maxlength="2000" class="{{ $input }} resize-y" required>{{ old('welcome_message', $aiChatbot?->welcome_message ?: $defaultWelcomeMessage) }}</textarea>
                     </div>
 
+                    <div>
+                        <label class="{{ $label }}" for="aiChatbotSuggestions">Suggested questions</label>
+                        <textarea id="aiChatbotSuggestions" name="suggested_questions" rows="6" maxlength="2000" class="{{ $input }} resize-y" aria-describedby="aiChatbotSuggestionsHelp">{{ old('suggested_questions', implode("\n", $aiChatbot?->suggestedQuestions() ?? \App\Models\AiChatbot::DEFAULT_SUGGESTED_QUESTIONS)) }}</textarea>
+                        <p id="aiChatbotSuggestionsHelp" class="mt-2 text-xs text-slate-500 dark:text-slate-400">Add one question per line, up to {{ \App\Models\AiChatbot::MAX_SUGGESTED_QUESTIONS }} questions with {{ \App\Models\AiChatbot::MAX_SUGGESTED_QUESTION_CHARACTERS }} characters each. Visitors can click these to start a conversation. Leave empty to hide suggestions. Make sure your knowledge base contains the answers.</p>
+                        @error('suggested_questions')
+                            <p class="mt-2 text-xs text-red-600" role="alert">{{ $message }}</p>
+                        @enderror
+                    </div>
+
                     <div class="grid gap-5 sm:grid-cols-2">
                         <div>
                             <label class="{{ $label }}" for="aiChatbotColor">Primary chatbot color</label>

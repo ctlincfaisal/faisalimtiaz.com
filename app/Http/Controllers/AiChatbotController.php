@@ -51,6 +51,10 @@ class AiChatbotController extends Controller
             $chatbot->gemini_api_key = trim($validated['gemini_api_key']);
         }
 
+        if (array_key_exists('suggested_questions', $validated)) {
+            $chatbot->suggested_questions = $this->parseSuggestedQuestions((string) $validated['suggested_questions']);
+        }
+
         $chatbot->save();
 
         // Attach legacy personal-site records once their legitimate tenant chatbot
@@ -168,6 +172,24 @@ class AiChatbotController extends Controller
                 Rule::in(array_keys(config('services.gemini.models', []))),
             ],
             'welcome_message' => ['required', 'string', 'max:2000'],
+            'suggested_questions' => [
+                'nullable',
+                'string',
+                'max:2000',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (! is_string($value)) return;
+                    $questions = $this->parseSuggestedQuestions($value);
+                    if (count($questions) > AiChatbot::MAX_SUGGESTED_QUESTIONS) {
+                        $fail('Add no more than '.AiChatbot::MAX_SUGGESTED_QUESTIONS.' suggested questions.');
+                    }
+                    foreach ($questions as $question) {
+                        if (mb_strlen($question) > AiChatbot::MAX_SUGGESTED_QUESTION_CHARACTERS) {
+                            $fail('Each suggested question must be '.AiChatbot::MAX_SUGGESTED_QUESTION_CHARACTERS.' characters or fewer.');
+                            break;
+                        }
+                    }
+                },
+            ],
             'primary_color' => ['required', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'contact_url' => ['nullable', 'url', 'max:2048'],
             'is_active' => ['nullable', 'boolean'],
@@ -187,5 +209,13 @@ class AiChatbotController extends Controller
         }
 
         return $host.(isset($parts['port']) ? ':'.(int) $parts['port'] : '');
+    }
+
+    private function parseSuggestedQuestions(string $value): array
+    {
+        return array_values(array_unique(array_filter(
+            array_map('trim', preg_split('/\R/u', $value) ?: []),
+            fn (string $question) => $question !== '',
+        )));
     }
 }

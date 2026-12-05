@@ -265,12 +265,8 @@
 
         <div class="chatbot-messages" data-chatbot-messages aria-live="polite" aria-relevant="additions">
             <div class="chatbot-message chatbot-message--assistant" data-chatbot-welcome><p></p></div>
-            <div class="chatbot-suggestions" data-chatbot-suggestions>
+            <div class="chatbot-suggestions" data-chatbot-suggestions hidden>
                 <p class="chatbot-suggestions-label">Try asking</p>
-                <button type="button" data-chatbot-suggestion="What services do you offer?">What services do you offer?</button>
-                <button type="button" data-chatbot-suggestion="How can you help me?">How can you help me?</button>
-                <button type="button" data-chatbot-suggestion="What is your development process?">What is your process?</button>
-                <button type="button" data-chatbot-suggestion="How can I contact you?">How can I contact you?</button>
             </div>
             <div class="chatbot-typing" data-chatbot-typing aria-label="Assistant is typing" hidden><span></span><span></span><span></span></div>
         </div>
@@ -417,14 +413,34 @@
         visitorSessionId = createVisitorSessionId();
         shell.querySelectorAll('.chatbot-message--user, .chatbot-message--assistant:not([data-chatbot-welcome])').forEach(function (message) { message.remove(); });
         shell.querySelector('[data-chatbot-welcome] p').textContent = config.welcome_message;
-        shell.querySelector('[data-chatbot-suggestions]').hidden = false;
+        shell.querySelector('[data-chatbot-suggestions]').hidden = !shell.querySelector('[data-chatbot-suggestion]');
         scrollLatest();
+    }
+
+    function renderSuggestions(questions) {
+        var container = shell.querySelector('[data-chatbot-suggestions]');
+        container.querySelectorAll('button').forEach(function (button) { button.remove(); });
+        var visibleQuestions = questions.filter(function (question) {
+            return typeof question === 'string' && question.trim() !== '';
+        }).slice(0, @json(\App\Models\AiChatbot::MAX_SUGGESTED_QUESTIONS));
+        visibleQuestions.forEach(function (question) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = question;
+            button.setAttribute('data-chatbot-suggestion', question);
+            button.addEventListener('click', function () { sendMessage(question); });
+            container.appendChild(button);
+        });
+        container.hidden = visibleQuestions.length === 0 || history.length > 0;
     }
 
     function applyConfig(nextConfig) {
         if (!nextConfig || typeof nextConfig !== 'object') return;
 
         config = nextConfig;
+        renderSuggestions(Array.isArray(config.suggested_questions)
+            ? config.suggested_questions
+            : @json(\App\Models\AiChatbot::DEFAULT_SUGGESTED_QUESTIONS));
         var primary = /^#[0-9a-fA-F]{6}$/.test(config.primary_color) ? config.primary_color : '#10b981';
         shell.style.setProperty('--chatbot-primary', primary);
         shell.querySelector('[data-chatbot-title]').textContent = config.chatbot_name;
@@ -457,9 +473,6 @@
     shell.querySelector('[data-chatbot-form]').addEventListener('submit', function (event) {
         event.preventDefault();
         sendMessage(shell.querySelector('[data-chatbot-input]').value);
-    });
-    shell.querySelectorAll('[data-chatbot-suggestion]').forEach(function (button) {
-        button.addEventListener('click', function () { sendMessage(button.getAttribute('data-chatbot-suggestion') || ''); });
     });
     document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape' && shell.dataset.open === 'true') setOpen(false);

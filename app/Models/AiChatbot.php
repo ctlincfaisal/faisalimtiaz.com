@@ -12,6 +12,16 @@ class AiChatbot extends Model
 {
     use HasFactory;
 
+    public const MAX_SUGGESTED_QUESTIONS = 6;
+    public const MAX_SUGGESTED_QUESTION_CHARACTERS = 120;
+    public const DEFAULT_SUGGESTED_QUESTIONS = [
+        'What services do you offer?',
+        'How can you help me?',
+        'What is your process?',
+        'Show me your portfolio or past projects.',
+        'How can I contact you?',
+    ];
+
     protected $fillable = [
         'user_id',
         'public_id',
@@ -21,6 +31,7 @@ class AiChatbot extends Model
         'gemini_api_key',
         'gemini_model',
         'welcome_message',
+        'suggested_questions',
         'primary_color',
         'contact_url',
         'is_active',
@@ -36,6 +47,7 @@ class AiChatbot extends Model
     {
         return [
             'gemini_api_key' => 'encrypted',
+            'suggested_questions' => 'array',
             'is_active' => 'boolean',
             'conversation_logging_enabled' => 'boolean',
             'daily_request_limit' => 'integer',
@@ -75,6 +87,17 @@ class AiChatbot extends Model
     public function hasGeminiApiKey(): bool
     {
         return filled($this->gemini_api_key);
+    }
+
+    public function suggestedQuestions(): array
+    {
+        return collect($this->suggested_questions ?? self::DEFAULT_SUGGESTED_QUESTIONS)
+            ->filter(fn ($question) => is_string($question) && trim($question) !== '')
+            ->map(fn (string $question) => mb_substr(trim($question), 0, self::MAX_SUGGESTED_QUESTION_CHARACTERS))
+            ->unique()
+            ->take(self::MAX_SUGGESTED_QUESTIONS)
+            ->values()
+            ->all();
     }
 
     public function maskedGeminiApiKey(): ?string
