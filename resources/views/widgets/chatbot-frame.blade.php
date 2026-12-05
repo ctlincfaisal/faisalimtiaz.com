@@ -291,6 +291,7 @@
     var history = [];
     var busy = false;
     var visitorSessionId = createVisitorSessionId();
+    var previewChatbotId = @json($previewChatbotId ?? null);
 
     try {
         if (document.referrer) {
@@ -408,11 +409,10 @@
         scrollLatest();
     }
 
-    window.addEventListener('message', function (event) {
-        if (event.source !== window.parent || (parentOrigin !== '*' && event.origin !== parentOrigin)) return;
-        if (!event.data || event.data.type !== 'ai-chatbot-config' || !event.data.config) return;
+    function applyConfig(nextConfig) {
+        if (!nextConfig || typeof nextConfig !== 'object') return;
 
-        config = event.data.config;
+        config = nextConfig;
         var primary = /^#[0-9a-fA-F]{6}$/.test(config.primary_color) ? config.primary_color : '#10b981';
         shell.style.setProperty('--chatbot-primary', primary);
         shell.querySelector('[data-chatbot-title]').textContent = config.chatbot_name;
@@ -429,6 +429,13 @@
 
         shell.hidden = false;
         postToParent({ type: 'ai-chatbot-resize', open: false });
+    }
+
+    window.addEventListener('message', function (event) {
+        if (event.source !== window.parent || (parentOrigin !== '*' && event.origin !== parentOrigin)) return;
+        if (!event.data || event.data.type !== 'ai-chatbot-config' || !event.data.config) return;
+
+        applyConfig(event.data.config);
     });
 
     shell.querySelector('[data-chatbot-open]').addEventListener('click', function () { setOpen(shell.dataset.open !== 'true'); });
@@ -444,6 +451,20 @@
     document.addEventListener('keydown', function (event) {
         if (event.key === 'Escape' && shell.dataset.open === 'true') setOpen(false);
     });
+
+    if (previewChatbotId) {
+        fetch('/api/chatbot/' + encodeURIComponent(previewChatbotId) + '/config', {
+            method: 'GET',
+            headers: { 'Accept': 'application/json' },
+            credentials: 'omit',
+        })
+            .then(function (response) {
+                if (!response.ok) throw new Error('Preview configuration unavailable');
+                return response.json();
+            })
+            .then(applyConfig)
+            .catch(function () {});
+    }
 
     postToParent({ type: 'ai-chatbot-ready' });
 }());

@@ -123,7 +123,7 @@
 <script>
 (function () {
     var previewConfig = @json($previewConfig);
-    var previewUrl = @json(route('widgets.chatbot.frame'));
+    var previewUrl = @json(route('widgets.chatbot.frame', ['chatbot_id' => $aiChatbot?->public_id]));
     var previewOrigin = new URL(previewUrl, window.location.href).origin;
     var modal = document.querySelector('[data-chatbot-preview-modal]');
     var frame = modal ? modal.querySelector('[data-chatbot-preview-frame]') : null;
