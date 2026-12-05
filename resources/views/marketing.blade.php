@@ -1187,12 +1187,10 @@
                     <span>Contact Form</span>
                 </a>
             @endif
-            @if ($currentUser?->isSuperAdmin())
-                <a class="{{ $navBase }} {{ $activeTab === 'ai-chatbot' ? $navActive : '' }}" href="{{ route('marketing', ['tab' => 'ai-chatbot']) }}" @if ($activeTab === 'ai-chatbot') aria-current="page" @endif>
-                    <i class="bi bi-chat-dots"></i>
-                    <span>AI Chatbot</span>
-                </a>
-            @endif
+            <a class="{{ $navBase }} {{ $activeTab === 'ai-chatbot' ? $navActive : '' }}" href="{{ route('marketing', ['tab' => 'ai-chatbot']) }}" @if ($activeTab === 'ai-chatbot') aria-current="page" @endif>
+                <i class="bi bi-chat-dots"></i>
+                <span>AI Chatbot</span>
+            </a>
             <a class="{{ $navBase }} {{ $activeTab === 'settings' ? $navActive : '' }}" href="{{ route('marketing', ['tab' => 'settings', 'settings_tab' => 'websites']) }}">
                 <i class="bi bi-gear"></i>
                 <span>Settings</span>

@@ -99,6 +99,15 @@
             visibility: visible;
         }
 
+        /* Fit portal previews to their iframe, including short mobile screens. */
+        .chatbot-shell[data-preview="true"] .chatbot-panel {
+            inset: 16px 16px 84px;
+            width: auto;
+            height: auto;
+            min-height: 0;
+        }
+        .chatbot-shell[data-preview="true"] .chatbot-launcher { right: 16px; bottom: 16px; }
+
         .chatbot-header {
             display: flex;
             align-items: center;
@@ -292,6 +301,7 @@
     var busy = false;
     var visitorSessionId = createVisitorSessionId();
     var previewChatbotId = @json($previewChatbotId ?? null);
+    shell.dataset.preview = String(Boolean(previewChatbotId));
 
     try {
         if (document.referrer) {
@@ -428,7 +438,8 @@
         }
 
         shell.hidden = false;
-        postToParent({ type: 'ai-chatbot-resize', open: false });
+        setOpen(Boolean(previewChatbotId));
+        postToParent({ type: 'ai-chatbot-configured' });
     }
 
     window.addEventListener('message', function (event) {

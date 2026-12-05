@@ -105,7 +105,28 @@
     </div>
 </div>
 
-<div class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4" data-chatbot-preview-modal hidden>
+<style>
+    /* Keep the initial and closed states hidden even with display utilities. */
+    [data-chatbot-preview-modal][hidden] { display: none !important; }
+    [data-chatbot-preview-modal]:not([hidden]) { display: flex; }
+    [data-chatbot-preview-content] {
+        position: relative;
+        height: min(730px, calc(100vh - 7rem));
+        height: min(730px, calc(100dvh - 7rem));
+    }
+    [data-chatbot-preview-frame] { display: block; width: 100%; height: 100%; border: 0; }
+    [data-chatbot-preview-status] {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: inherit;
+        text-align: center;
+    }
+    [data-chatbot-preview-status][hidden] { display: none !important; }
+</style>
+<div class="fixed inset-0 z-[100] items-center justify-center bg-slate-950/60 p-4" data-chatbot-preview-modal hidden aria-hidden="true">
     <div class="relative flex max-h-[calc(100vh-2rem)] w-full max-w-[470px] flex-col rounded-2xl bg-white p-3 shadow-2xl dark:bg-slate-900" role="dialog" aria-modal="true" aria-labelledby="chatbotPreviewTitle">
         <div class="flex items-center justify-between gap-3 px-2 pb-2">
             <div>
@@ -114,8 +135,9 @@
             </div>
             <button type="button" data-close-chatbot-preview class="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white" aria-label="Close chatbot preview"><i class="bi bi-x-lg"></i></button>
         </div>
-        <div class="min-h-0 overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-950">
-            <iframe data-chatbot-preview-frame title="Chatbot preview" class="block h-[730px] w-full border-0" allow="clipboard-write"></iframe>
+        <div data-chatbot-preview-content class="min-h-0 overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-950">
+            <iframe data-chatbot-preview-frame title="Chatbot preview" allow="clipboard-write"></iframe>
+            <p data-chatbot-preview-status class="text-sm text-slate-500 dark:text-slate-400" role="status" hidden>Loading chatbot preview…</p>
         </div>
     </div>
 </div>
@@ -127,6 +149,8 @@
     var previewOrigin = new URL(previewUrl, window.location.href).origin;
     var modal = document.querySelector('[data-chatbot-preview-modal]');
     var frame = modal ? modal.querySelector('[data-chatbot-preview-frame]') : null;
+    var previewStatus = modal ? modal.querySelector('[data-chatbot-preview-status]') : null;
+    var previewTimeout = null;
     var copyButton = document.querySelector('[data-copy-chatbot-code]');
     var code = document.getElementById('chatbotInstallationCode');
 
@@ -164,10 +188,16 @@
     var openButton = document.querySelector('[data-preview-chatbot]');
 
     function closePreview() {
+        window.clearTimeout(previewTimeout);
         modal.hidden = true;
-        frame.src = 'about:blank';
+        modal.setAttribute('aria-hidden', 'true');
+        if (frame) frame.src = 'about:blank';
         document.body.classList.remove('overflow-hidden');
     }
+
+    // Always start closed when the Installation tab is rendered. The preview
+    // opens only after the user explicitly clicks the preview button.
+    closePreview();
 
     modal.addEventListener('click', function (event) {
         if (event.target === modal || event.target.closest('[data-close-chatbot-preview]')) {
@@ -193,6 +223,10 @@
         if (event.data && event.data.type === 'ai-chatbot-ready') {
             sendPreviewConfig();
         }
+        if (event.data && event.data.type === 'ai-chatbot-configured') {
+            window.clearTimeout(previewTimeout);
+            if (previewStatus) previewStatus.hidden = true;
+        }
     });
 
     frame.addEventListener('load', function () {
@@ -202,8 +236,18 @@
     });
 
     openButton?.addEventListener('click', function () {
+        if (openButton.disabled) return;
         modal.hidden = false;
+        modal.setAttribute('aria-hidden', 'false');
         document.body.classList.add('overflow-hidden');
+        if (previewStatus) {
+            previewStatus.textContent = 'Loading chatbot preview…';
+            previewStatus.hidden = false;
+        }
+        window.clearTimeout(previewTimeout);
+        previewTimeout = window.setTimeout(function () {
+            if (previewStatus) previewStatus.textContent = 'The preview could not load. Close it and try again.';
+        }, 12000);
         frame.src = previewUrl;
     });
 }());
