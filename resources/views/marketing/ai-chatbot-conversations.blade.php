@@ -36,7 +36,7 @@
                 </div>
                 <div class="divide-y divide-slate-200 dark:divide-slate-800">
                     @foreach ($conversationSessions as $session)
-                        <a href="{{ route('marketing', ['tab' => 'ai-chatbot', 'ai_chatbot_tab' => 'conversations', 'conversation_id' => $session->id]) }}" class="block px-6 py-5 transition hover:bg-emerald-50 dark:hover:bg-emerald-500/10 {{ $selectedConversation?->id === $session->id ? 'bg-emerald-50/60 dark:bg-emerald-500/5' : '' }}">
+                        <a href="{{ route('marketing', ['tab' => 'ai-chatbot', 'ai_chatbot_tab' => 'conversations', 'conversation_id' => $session->id]) }}" class="block px-6 py-5 transition hover:bg-emerald-100 dark:hover:bg-emerald-100 {{ $selectedConversation?->id === $session->id ? 'bg-emerald-50/60 dark:bg-emerald-500/5' : '' }}">
                             <div class="flex items-start justify-between gap-4">
                                 <div class="min-w-0">
                                     <p class="text-xs text-slate-500 dark:text-slate-400">{{ $session->last_activity_at?->format('M j, Y · g:i A') }}</p>
