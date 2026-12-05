@@ -77,7 +77,7 @@ class AiChatbotService
 
         try {
             try {
-                $context = $this->knowledge->contextForGemini($chatbot->user_id, $chatbot);
+                $payload = $this->buildPayload($chatbot, $message, $history);
             } catch (\Throwable) {
                 return [
                     'ok' => false,
@@ -85,25 +85,6 @@ class AiChatbotService
                     'message' => 'The chatbot is temporarily unavailable.',
                 ];
             }
-
-            $payload = [
-                'systemInstruction' => [
-                    'parts' => [[
-                        'text' => $this->systemInstructions($chatbot, $context),
-                    ]],
-                ],
-                'contents' => [
-                    ...$this->historyContents($history),
-                    [
-                        'role' => 'user',
-                        'parts' => [['text' => trim($message)]],
-                    ],
-                ],
-                'generationConfig' => [
-                    'maxOutputTokens' => self::MAX_OUTPUT_TOKENS,
-                    'temperature' => 0.4,
-                ],
-            ];
 
             if (! $this->usage->reserveDailyRequest($chatbot)) {
                 return [
@@ -143,6 +124,25 @@ class AiChatbotService
                 Cache::forget($lockKey);
             }
         }
+    }
+
+    /** Use the same request format for portal connection tests and visitor chats. */
+    public function buildPayload(AiChatbot $chatbot, string $message, array $history = []): array
+    {
+        $context = $this->knowledge->contextForGemini($chatbot->user_id, $chatbot);
+
+        return [
+            'systemInstruction' => [
+                'parts' => [['text' => $this->systemInstructions($chatbot, $context)]],
+            ],
+            'contents' => [
+                ...$this->historyContents($history),
+                ['role' => 'user', 'parts' => [['text' => trim($message)]]],
+            ],
+            'generationConfig' => [
+                'maxOutputTokens' => self::MAX_OUTPUT_TOKENS,
+            ],
+        ];
     }
 
     private function storeConversation(

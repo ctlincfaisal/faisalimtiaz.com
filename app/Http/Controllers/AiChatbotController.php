@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AiChatbot;
 use App\Models\AiKnowledge;
 use App\Services\GeminiApiService;
+use App\Services\AiChatbotService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -79,10 +80,13 @@ class AiChatbotController extends Controller
             ->with('marketing_success', 'AI Chatbot settings saved.');
     }
 
-    public function testApiKey(Request $request): RedirectResponse
+    public function testApiKey(Request $request, AiChatbotService $chatbotService): RedirectResponse
     {
+        $user = Auth::user();
+        abort_unless($user, 401);
+        $chatbot = AiChatbot::query()->where('user_id', $user->id)->first();
         $validator = Validator::make($request->all(), [
-            'gemini_api_key' => ['required', 'string', 'max:500'],
+            'gemini_api_key' => ['nullable', 'string', 'max:500'],
             'gemini_model' => ['required', 'string', Rule::in(array_keys(config('services.gemini.models', [])))],
         ]);
 
@@ -92,10 +96,33 @@ class AiChatbotController extends Controller
                 ->withInput($request->except('gemini_api_key'));
         }
 
-        $result = $this->geminiApi->testApiKey(
-            $validator->validated()['gemini_api_key'],
-            $validator->validated()['gemini_model'],
-        );
+        try {
+            $apiKey = trim((string) ($validator->validated()['gemini_api_key'] ?? ''));
+            if ($apiKey === '') {
+                $apiKey = (string) $chatbot?->gemini_api_key;
+            }
+        } catch (\Throwable) {
+            $apiKey = '';
+        }
+
+        if ($apiKey === '') {
+            return back()->with('marketing_error', 'Enter a Gemini API key to test. If the saved key cannot be read, enter it again and save settings.')
+                ->withInput($request->except('gemini_api_key'));
+        }
+
+        $chatbot ??= new AiChatbot(['user_id' => $user->id]);
+        // Use only this owner's stored knowledge and the identity shown in the form.
+        $chatbot->name = mb_substr((string) $request->input('name', $chatbot->name ?: 'Your business'), 0, 120);
+        $chatbot->chatbot_name = mb_substr((string) $request->input('chatbot_name', $chatbot->chatbot_name ?: 'AI Assistant'), 0, 120);
+
+        try {
+            $payload = $chatbotService->buildPayload($chatbot, 'How can I contact you?');
+        } catch (\Throwable) {
+            return back()->with('marketing_error', 'The chatbot knowledge base could not be loaded. Check that the database migrations have been applied.')
+                ->withInput($request->except('gemini_api_key'));
+        }
+
+        $result = $this->geminiApi->testApiKey($apiKey, $validator->validated()['gemini_model'], $payload);
         $flashKey = $result['ok'] ? 'marketing_success' : 'marketing_error';
 
         return back()

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class GeminiApiService
 {
@@ -10,27 +11,29 @@ class GeminiApiService
      * Verify that a key can call the configured Gemini generateContent model.
      * The key is sent only in the request header and is never logged or returned.
      */
-    public function testApiKey(string $apiKey, ?string $model = null): array
+    public function testApiKey(string $apiKey, ?string $model = null, ?array $payload = null): array
     {
         $model = $model ?: config('services.gemini.model', 'gemini-3.5-flash-lite');
-        $result = $this->request($apiKey, $model, [
-                    'contents' => [[
-                        'parts' => [[
-                            'text' => 'Reply with the single word OK.',
-                        ]],
-                    ]],
-                ]);
+        $result = $this->generateResponse($apiKey, $model, $payload ?? [
+            'contents' => [[
+                'role' => 'user',
+                'parts' => [['text' => 'Reply with the single word OK.']],
+            ]],
+            'generationConfig' => ['maxOutputTokens' => AiChatbotService::MAX_OUTPUT_TOKENS],
+        ]);
 
         if ($result['ok']) {
             return [
                 'ok' => true,
-                'message' => 'Gemini API key verified successfully.',
+                'message' => 'Gemini connection verified successfully. Save settings to apply any key or model changes.',
             ];
         }
 
         return [
             'ok' => false,
-                'message' => $this->adminErrorMessage($result['status'], $model),
+            'message' => isset($result['upstream_status'])
+                ? $this->adminErrorMessage($result['upstream_status'], $model)
+                : $result['message'],
         ];
     }
 
@@ -44,8 +47,12 @@ class GeminiApiService
         $result = $this->request($apiKey, $model, $payload);
 
         if (! $result['ok']) {
+            // Log only an integer status, never provider bodies, keys or exceptions.
+            Log::warning('Chatbot Gemini request failed.', ['upstream_status' => $result['status']]);
+
             return [
                 'ok' => false,
+                'upstream_status' => $result['status'],
                 'status' => $this->visitorStatus($result['status']),
                 'message' => $this->visitorErrorMessage($result['status']),
             ];
@@ -106,8 +113,9 @@ class GeminiApiService
     {
         return match (true) {
             $status === 599 => 'Gemini could not be reached. Please try again in a moment.',
-            $status === 400 => 'Gemini rejected the request (HTTP 400). Confirm the key was created in Google AI Studio, its project has Gemini API access, and model '.$model.' is available.',
+            $status === 400 => 'Gemini rejected the full chatbot request (HTTP 400). Check that model '.$model.' supports the chatbot request and that the project has Gemini API access.',
             $status === 401 => 'Gemini rejected this API key (HTTP 401). Create a new key in Google AI Studio and ensure it belongs to a project with Gemini API access.',
+            $status === 402 => 'Gemini requires payment for this key’s project (HTTP 402). Its prepaid credit balance is depleted. Check the project in Google AI Studio, or use a key from a project eligible for the free tier and save settings. This application will not enable billing automatically.',
             $status === 403 => 'Gemini denied this API key (HTTP 403). Check API restrictions and make sure server-side requests from this application are allowed.',
             $status === 404 => 'The Gemini model '.$model.' is unavailable for this key or project. Choose a supported model and try again.',
             $status === 429 => 'Gemini quota or rate limits were reached. Check the key’s AI Studio limits and try again later.',

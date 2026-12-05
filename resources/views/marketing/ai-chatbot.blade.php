@@ -97,7 +97,7 @@
                             <i class="bi bi-shield-check"></i>
                             Test API key
                         </button>
-                        <span class="text-xs text-slate-500 dark:text-slate-400">Testing does not save the key.</span>
+                        <span class="text-xs text-slate-500 dark:text-slate-400">Tests the selected model with your chatbot’s knowledge. Leave the key blank to test the saved key. Testing does not save changes.</span>
                     </div>
 
                     <div>
