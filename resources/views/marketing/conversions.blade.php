@@ -134,10 +134,27 @@
         title.textContent = person.email;
         subtitle.textContent = `${person.visits_count} website visit${person.visits_count === 1 ? '' : 's'} · ${person.emails_count} email${person.emails_count === 1 ? '' : 's'} sent · ${person.opened_count} opened`;
         timeline.innerHTML = '';
-        person.history.forEach(event => {
-            const item = document.createElement('div');
-            item.dataset.conversionTimelineItem = '';
-            item.className = 'relative grid grid-cols-[2.25rem_minmax(0,1fr)] gap-4 pb-5 last:pb-0';
+        const groups = new Map();
+        person.history.forEach((event, index) => {
+            const groupKey = event.group_key || `event-${index}`;
+            if (!groups.has(groupKey)) groups.set(groupKey, []);
+            groups.get(groupKey).push(event);
+        });
+
+        groups.forEach((events, groupIndex) => {
+            const group = document.createElement('section');
+            group.className = 'relative mb-6 rounded-2xl border border-slate-200 p-4 last:mb-0 dark:border-slate-700';
+            const groupHeading = document.createElement('div');
+            groupHeading.className = 'mb-3 text-xs font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500';
+            groupHeading.textContent = `Email touchpoint ${groupIndex + 1}`;
+            const groupTimeline = document.createElement('div');
+            groupTimeline.className = 'relative';
+            group.append(groupHeading, groupTimeline);
+
+            events.forEach(event => {
+                const item = document.createElement('div');
+                item.dataset.conversionTimelineItem = '';
+                item.className = 'relative grid grid-cols-[2.25rem_minmax(0,1fr)] gap-4 pb-5 last:pb-0';
             const icon = document.createElement('span');
             icon.className = `relative z-10 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${colorByType[event.type] || 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`;
             icon.innerHTML = `<i class="bi ${iconByType[event.type] || 'bi-clock-history'}"></i>`;
@@ -193,7 +210,9 @@
                 card.appendChild(explanation);
             }
             item.append(icon, card);
-            timeline.appendChild(item);
+                groupTimeline.appendChild(item);
+            });
+            timeline.appendChild(group);
         });
         modal.classList.remove('hidden');
         modal.setAttribute('aria-hidden', 'false');

@@ -2629,6 +2629,7 @@ class MainController extends Controller
                 $openedAt = $tracker->opened_at;
 
                 $people[$personKey]['email_events'][$trackerKey] = [
+                    'group_key' => $trackerKey,
                     'subject' => (string) $emailRecord->subject,
                     'campaign' => $campaignName,
                     'sent_at' => optional($sentAt)->format('M d, Y h:i A'),
@@ -2641,6 +2642,7 @@ class MainController extends Controller
             $visit = $parsedVisit['visit'];
             $visitedTimestamp = optional($visit->visited_at)->timestamp ?: 0;
             $people[$personKey]['visits'][] = [
+                'group_key' => $trackerKey,
                 'path' => $visit->path ?: (parse_url((string) $visit->url, PHP_URL_PATH) ?: '/'),
                 'visited_at' => optional($visit->visited_at)->format('M d, Y h:i A'),
                 'visited_timestamp' => $visitedTimestamp,
@@ -2662,6 +2664,7 @@ class MainController extends Controller
             foreach ($person['email_events'] as $emailEvent) {
                 if ($emailEvent['sent_timestamp']) {
                     $history[] = [
+                        'group_key' => $emailEvent['group_key'],
                         'type' => 'email-sent',
                         'label' => 'Email sent',
                         'time' => $emailEvent['sent_at'],
@@ -2671,6 +2674,7 @@ class MainController extends Controller
                 }
                 if ($emailEvent['opened_timestamp']) {
                     $history[] = [
+                        'group_key' => $emailEvent['group_key'],
                         'type' => 'email-opened',
                         'label' => 'Email opened',
                         'time' => $emailEvent['opened_at'],
@@ -2682,6 +2686,7 @@ class MainController extends Controller
 
             foreach ($person['visits'] as $visit) {
                 $history[] = [
+                    'group_key' => $visit['group_key'],
                     'type' => 'website-visit',
                     'label' => 'Website visited',
                     'time' => $visit['visited_at'],
