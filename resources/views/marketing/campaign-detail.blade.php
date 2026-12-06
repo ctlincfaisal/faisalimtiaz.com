@@ -86,7 +86,7 @@
                 <div class="max-h-[calc(100vh-10rem)] overflow-y-auto p-5 md:p-7">
                     <div class="flex flex-wrap items-center justify-between gap-3"><span id="campaignEmailStatus" class="inline-flex rounded-full px-3 py-1.5 text-xs font-semibold"></span><form id="campaignEmailRetryForm" method="POST" class="hidden">@csrf<button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"><i class="bi bi-arrow-repeat"></i> Retry email</button></form></div>
                     <div id="campaignEmailFailure" class="mt-4 hidden rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"><div class="flex items-start gap-3"><i class="bi bi-exclamation-triangle mt-0.5"></i><div><strong>Delivery failed</strong><p id="campaignEmailFailureReason" class="mt-1 whitespace-pre-wrap break-words"></p></div></div></div>
-                    <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><div class="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><span class="text-xs text-slate-500 dark:text-slate-400">Sent at</span><strong id="campaignEmailSentAt" class="mt-2 block text-sm font-semibold text-slate-900 dark:text-white"></strong></div><div class="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><span class="text-xs text-slate-500 dark:text-slate-400">Open activity</span><strong id="campaignEmailOpened" class="mt-2 block text-sm font-semibold text-slate-900 dark:text-white"></strong></div><div class="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><span class="text-xs text-slate-500 dark:text-slate-400">Campaign / step</span><strong id="campaignEmailCampaign" class="mt-2 block truncate text-sm font-semibold text-slate-900 dark:text-white"></strong></div><div class="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><span class="text-xs text-slate-500 dark:text-slate-400">Template</span><strong id="campaignEmailTemplate" class="mt-2 block truncate text-sm font-semibold text-slate-900 dark:text-white"></strong></div></div>
+                    <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5"><div class="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><span class="text-xs text-slate-500 dark:text-slate-400">Sent at</span><strong id="campaignEmailSentAt" class="mt-2 block text-sm font-semibold text-slate-900 dark:text-white"></strong></div><div class="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><span class="text-xs text-slate-500 dark:text-slate-400">Open activity</span><strong id="campaignEmailOpened" class="mt-2 block text-sm font-semibold text-slate-900 dark:text-white"></strong></div><div class="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><span class="text-xs text-slate-500 dark:text-slate-400">Conversion</span><strong id="campaignEmailConversion" class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">No</strong><span id="campaignEmailConversionAt" class="mt-1 block text-xs text-slate-500 dark:text-slate-400">Not recorded</span></div><div class="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><span class="text-xs text-slate-500 dark:text-slate-400">Campaign / step</span><strong id="campaignEmailCampaign" class="mt-2 block truncate text-sm font-semibold text-slate-900 dark:text-white"></strong></div><div class="rounded-lg border border-slate-200 p-4 dark:border-slate-700"><span class="text-xs text-slate-500 dark:text-slate-400">Template</span><strong id="campaignEmailTemplate" class="mt-2 block truncate text-sm font-semibold text-slate-900 dark:text-white"></strong></div></div>
                     <div class="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(280px,.65fr)]"><section class="rounded-lg border border-slate-200 p-5 dark:border-slate-700"><div class="flex items-center justify-between gap-3"><h3 class="text-lg font-semibold text-slate-900 dark:text-white">Email content</h3><span id="campaignEmailFormat" class="text-xs font-semibold text-slate-500 dark:text-slate-400"></span></div><div class="mt-4"><span class="text-xs text-slate-500 dark:text-slate-400">Subject</span><p id="campaignEmailSubject" class="mt-1 font-semibold text-slate-900 dark:text-white"></p></div><div class="mt-4 border-t border-slate-200 pt-4 dark:border-slate-700"><span class="text-xs text-slate-500 dark:text-slate-400">Message</span><div id="campaignEmailBody" class="marketing-email-detail-body mt-3 max-h-96 overflow-auto rounded-lg border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-800 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"></div></div></section><aside class="rounded-lg border border-slate-200 p-5 dark:border-slate-700"><h3 class="text-lg font-semibold text-slate-900 dark:text-white">Sending details</h3><dl class="mt-4 divide-y divide-slate-200 text-sm dark:divide-slate-700"><div class="flex items-start justify-between gap-3 py-3 first:pt-0"><dt class="text-slate-500 dark:text-slate-400">From email</dt><dd id="campaignEmailFrom" class="text-right font-medium text-slate-900 dark:text-white"></dd></div><div class="flex items-start justify-between gap-3 py-3"><dt class="text-slate-500 dark:text-slate-400">SMTP service</dt><dd id="campaignEmailService" class="text-right font-medium text-slate-900 dark:text-white"></dd></div><div class="flex items-start justify-between gap-3 py-3"><dt class="text-slate-500 dark:text-slate-400">Signature</dt><dd id="campaignEmailSignature" class="text-right font-medium text-slate-900 dark:text-white"></dd></div><div class="flex items-start justify-between gap-3 py-3 last:pb-0"><dt class="text-slate-500 dark:text-slate-400">Attachment</dt><dd id="campaignEmailAttachment" class="text-right font-medium text-slate-900 dark:text-white"></dd></div></dl></aside></div>
                     <section class="mt-5 rounded-lg border border-slate-200 p-5 dark:border-slate-700"><div class="flex items-center justify-between gap-3"><div><h3 class="text-lg font-semibold text-slate-900 dark:text-white">Recipients</h3><p id="campaignEmailRecipientCount" class="mt-1 text-sm text-slate-500 dark:text-slate-400"></p></div></div><div id="campaignEmailRecipients" class="mt-4 grid gap-2"></div></section>
                 </div>
@@ -102,6 +102,13 @@
 
     const data = {};
     const detailUrlTemplate = @json(route('marketing.campaigns.email.details', ['email' => '__ID__']));
+    const websiteQuery = () => {
+        const websiteId = new URLSearchParams(window.location.search).get('website_id');
+
+        return websiteId ? `?website_id=${encodeURIComponent(websiteId)}` : '';
+    };
+    const emailDetailsUrl = id => `${detailUrlTemplate.replace('__ID__', encodeURIComponent(id))}${websiteQuery()}`;
+    const emailProgressUrl = id => `{{ route('marketing.progress', ['email' => '__ID__']) }}`.replace('__ID__', encodeURIComponent(id)) + websiteQuery();
     window.__campaignEmailModalData = data;
     const panel = modal.querySelector('[data-campaign-email-modal-panel]');
     const retryForm = modal.querySelector('#campaignEmailRetryForm');
@@ -113,6 +120,8 @@
         failureReason: modal.querySelector('#campaignEmailFailureReason'),
         sentAt: modal.querySelector('#campaignEmailSentAt'),
         opened: modal.querySelector('#campaignEmailOpened'),
+        conversion: modal.querySelector('#campaignEmailConversion'),
+        conversionAt: modal.querySelector('#campaignEmailConversionAt'),
         campaign: modal.querySelector('#campaignEmailCampaign'),
         template: modal.querySelector('#campaignEmailTemplate'),
         subject: modal.querySelector('#campaignEmailSubject'),
@@ -163,14 +172,25 @@
             elements.recipients.appendChild(row);
         });
     };
-    const refreshOpenActivity = id => fetch('{{ route('marketing.progress', ['email' => '__ID__']) }}'.replace('__ID__', id), { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
+    const renderConversion = conversion => {
+        const converted = conversion?.converted === true;
+        setText(elements.conversion, converted ? 'Yes' : 'No');
+        elements.conversion?.classList.toggle('text-emerald-700', converted);
+        elements.conversion?.classList.toggle('dark:text-emerald-300', converted);
+        elements.conversion?.classList.toggle('text-slate-500', !converted);
+        elements.conversion?.classList.toggle('dark:text-slate-400', !converted);
+        setText(elements.conversionAt, converted ? (conversion.converted_at || 'Time unavailable') : 'Not recorded');
+    };
+    const refreshOpenActivity = id => fetch(emailProgressUrl(id), { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
         .then(response => response.ok ? response.json() : null)
         .then(progress => {
             if (!progress || !data[id]) return;
             const email = data[id];
             email.opened_count = progress.opened_count || 0;
             email.first_opened_at = progress.first_opened_at || null;
+            email.conversion = progress.conversion || { converted: false };
             setText(elements.opened, `${email.opened_count} opened${email.first_opened_at ? ` · First: ${email.first_opened_at}` : ' · Not opened'}`);
+            renderConversion(email.conversion);
             (progress.recipients || []).forEach(recipient => {
                 const key = String(recipient.email || '').trim().toLowerCase();
                 const row = Array.from(elements.recipients.querySelectorAll('[data-campaign-modal-recipient]')).find(item => item.dataset.campaignModalRecipient === key);
@@ -200,7 +220,7 @@
                 modal.setAttribute('aria-hidden', 'false');
                 requestAnimationFrame(() => modal.classList.add('is-open'));
             }
-            fetch(detailUrlTemplate.replace('__ID__', encodeURIComponent(id)), { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
+            fetch(emailDetailsUrl(id), { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
                 .then(response => { if (!response.ok) throw new Error('Unable to load email details.'); return response.json(); })
                 .then(details => { if (activeId === id) { data[id] = details; openModal(id); } })
                 .catch(() => { if (activeId === id) { setText(elements.title, 'Unable to load email details'); setText(elements.subtitle, 'Please close this window and try again.'); elements.body.textContent = 'The email details could not be loaded.'; } });
@@ -217,6 +237,7 @@
         retryForm.action = email.retry_url || '#';
         setText(elements.sentAt, email.sent_at || 'Not sent');
         setText(elements.opened, `${email.opened_count || 0} opened${email.first_opened_at ? ` · First: ${email.first_opened_at}` : ' · Not opened'}`);
+        renderConversion(email.conversion);
         setText(elements.campaign, `${email.campaign_name}${email.step ? ` · Step ${email.step}` : ''}`);
         setText(elements.template, email.template_name);
         setText(elements.subject, email.subject);

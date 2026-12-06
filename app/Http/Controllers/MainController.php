@@ -2887,13 +2887,14 @@ class MainController extends Controller
             ->with('marketing_success', 'Campaign and all delivery records were deleted.');
     }
 
-    public function marketingCampaignEmailDetails(MarketingEmail $email)
+    public function marketingCampaignEmailDetails(Request $request, MarketingEmail $email)
     {
         $email->load(['opens', 'campaign', 'campaignStep.template', 'mailService', 'signature']);
         $openedRecords = $email->opens->whereNotNull('opened_at')->sortBy('opened_at')->values();
         $deliveryStatus = $email->delivery_status ?: ($email->sent_at ? 'delivered' : 'pending');
         $emailIsHtml = $email->content_format === 'html' || strip_tags((string) $email->body) !== (string) $email->body;
         $templateName = $email->template_name ?: ($email->campaignStep?->template?->name ?: 'Custom email');
+        $conversion = $this->marketingEmailConversion($email, $request);
 
         return response()->json([
             'subject' => (string) $email->subject,
@@ -2902,6 +2903,7 @@ class MainController extends Controller
             'sent_at' => ($email->sent_at ?: $email->created_at)?->format('M d, Y h:i A'),
             'opened_count' => $openedRecords->count(),
             'first_opened_at' => $openedRecords->first()?->opened_at?->format('M d, Y h:i A'),
+            'conversion' => $conversion,
             'campaign_name' => $email->campaign?->name ?: 'Campaign',
             'step' => $email->campaignStep?->step_order,
             'template_name' => $templateName,
@@ -3784,10 +3786,11 @@ class MainController extends Controller
         ])->header('Cache-Control', 'no-store');
     }
 
-    public function marketingProgress(MarketingEmail $email)
+    public function marketingProgress(Request $request, MarketingEmail $email)
     {
         $email->loadMissing('opens');
         $openedRecords = $email->opens->whereNotNull('opened_at')->sortBy('opened_at')->values();
+        $conversion = $this->marketingEmailConversion($email, $request);
 
         return response()->json([
             'id' => $email->id,
@@ -3799,6 +3802,7 @@ class MainController extends Controller
             'sent_at' => optional($email->sent_at)->toISOString(),
             'opened_count' => $openedRecords->count(),
             'first_opened_at' => optional($openedRecords->first()?->opened_at)->format('M d, Y h:i A'),
+            'conversion' => $conversion,
             'recipients' => collect($email->recipients ?: [])->map(function ($recipient) use ($email) {
                 $open = $email->opens->first(fn ($item) => strtolower(trim((string) $item->email)) === strtolower(trim((string) $recipient)));
 
@@ -3809,6 +3813,66 @@ class MainController extends Controller
                 ];
             })->values(),
         ]);
+    }
+
+    private function marketingEmailConversion(MarketingEmail $email, Request $request): array
+    {
+        $trackingIds = $email->opens
+            ->pluck('tracking_id')
+            ->filter()
+            ->map(fn ($trackingId) => strtolower(trim((string) $trackingId)))
+            ->filter()
+            ->unique()
+            ->values();
+
+        $selectedWebsite = $this->selectedMarketingWebsite($request);
+
+        if ($trackingIds->isEmpty()) {
+            return [
+                'converted' => false,
+                'converted_at' => null,
+                'website' => $selectedWebsite?->domain,
+            ];
+        }
+
+        $visits = WebsiteVisit::query()
+            ->when($selectedWebsite, fn ($query) => $query->where('connected_website_id', $selectedWebsite->id))
+            ->where(function ($query) {
+                $query->whereNull('city')
+                    ->orWhereNull('region')
+                    ->orWhereNull('country')
+                    ->orWhere(function ($query) {
+                        $query->where('city', '<>', 'Mountain View')
+                            ->orWhere('region', '<>', 'California')
+                            ->orWhere('country', '<>', 'United States');
+                    });
+            })
+            ->whereNotNull('session_id')
+            ->where(function ($query) use ($trackingIds) {
+                foreach ($trackingIds as $trackingId) {
+                    $query->orWhereRaw('LOWER(url) LIKE ?', ['%utm_id='.$trackingId.'%']);
+                }
+            })
+            ->latest('visited_at')
+            ->get(['url', 'visited_at']);
+
+        $conversionVisit = $visits->first(function ($visit) use ($trackingIds) {
+            $queryString = parse_url((string) $visit->url, PHP_URL_QUERY);
+
+            if (! is_string($queryString) || $queryString === '') {
+                return false;
+            }
+
+            parse_str($queryString, $parameters);
+
+            return in_array(strtolower(trim((string) ($parameters['utm_id'] ?? ''))), $trackingIds->all(), true);
+        });
+
+        return [
+            'converted' => $conversionVisit !== null,
+            'converted_at' => $conversionVisit?->visited_at?->format('M d, Y h:i A'),
+            'website' => $selectedWebsite?->domain,
+        ];
     }
 
     public function storeMarketingFollowup(Request $request)

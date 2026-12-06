@@ -318,6 +318,13 @@ class MarketingCampaignTest extends TestCase
                 && $stats['open_rate'] === 50.0
                 && $stats['conversions'] === 1);
 
+        $detailResponse = $this->withSession(['marketing_authenticated' => true])
+            ->getJson(route('marketing.campaigns.email.details', ['email' => $email->id, 'website_id' => $website->id]))
+            ->assertOk()
+            ->assertJsonPath('conversion.converted', true)
+            ->assertJsonPath('conversion.website', 'example.test');
+        $this->assertNotEmpty($detailResponse->json('conversion.converted_at'));
+
         $this->get(route('marketing', ['tab' => 'campaigns-list']))
             ->assertOk()
             ->assertSee('Conversions')
