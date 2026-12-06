@@ -70,6 +70,28 @@ class MarketingEmailFormattingTest extends TestCase
         $this->assertTrue($message->getHeaders()->has('List-Unsubscribe'));
     }
 
+    public function test_html_email_links_receive_campaign_tracking_parameters(): void
+    {
+        $email = $this->createEmail('<p>Read more</p><a href="https://example.com/pricing?plan=pro#details">View pricing</a>');
+        $email->update([
+            'content_format' => 'html',
+            'marketing_campaign_id' => null,
+        ]);
+        $tracker = MarketingEmailOpen::create([
+            'marketing_email_id' => $email->id,
+            'email' => 'recipient@example.com',
+            'tracking_id' => 'tracking-link-test',
+        ]);
+
+        (new SendMarketingEmailJob($email->id, $tracker->email, $tracker->tracking_id))->handle();
+
+        $html = $this->sentMessage()->getHtmlBody();
+        $this->assertStringContainsString(
+            'https://example.com/pricing?plan=pro&amp;utm_source=email&amp;utm_medium=email&amp;utm_campaign=direct-email&amp;utm_content=link-1&amp;utm_id=tracking-link-test#details',
+            $html
+        );
+    }
+
     private function createEmail(string $body): MarketingEmail
     {
         return MarketingEmail::create([

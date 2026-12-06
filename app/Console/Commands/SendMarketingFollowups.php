@@ -20,7 +20,7 @@ class SendMarketingFollowups extends Command
 
     public function handle(): int
     {
-        $followups = MarketingFollowupEmail::with(['mailService', 'signature'])
+        $followups = MarketingFollowupEmail::with(['mailService', 'signature', 'originalEmail.campaign'])
             ->where('status', 'pending')
             ->where('scheduled_at', '<=', now())
             ->oldest('scheduled_at')
@@ -78,7 +78,12 @@ class SendMarketingFollowups extends Command
                     $unsubscribeUrl = route('marketing.unsubscribe', ['email' => $recipient]);
                     $isHtml = $followup->content_format === 'html';
                     $plainBody = MarketingHtml::plainText((string) $followup->body, $isHtml);
-                    $contentHtml = MarketingHtml::render((string) $followup->body, $isHtml);
+                    $campaignName = $followup->originalEmail?->campaign?->name ?: 'direct-followup';
+                    if (! $isHtml) {
+                        $plainBody = MarketingTracking::decoratePlainTextLinks($plainBody, $campaignName, $tracker->tracking_id);
+                    }
+                    $trackedContent = MarketingTracking::decorateEmailLinks((string) $followup->body, $campaignName, $tracker->tracking_id);
+                    $contentHtml = MarketingHtml::render($trackedContent, $isHtml);
                     $trackingUrl = MarketingTracking::url('marketing.followup-open', ['trackingId' => $tracker->tracking_id]);
                     $send = function ($message) use ($recipient, $followup, $unsubscribeUrl, $plainBody, $contentHtml, $trackingUrl) {
                         $message->to($recipient)

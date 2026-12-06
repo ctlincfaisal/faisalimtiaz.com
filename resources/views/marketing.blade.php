@@ -1470,7 +1470,7 @@
                                         </div>
                                         <div class="min-w-0">
                                             <div class="truncate text-slate-600 dark:text-slate-300">{{ $visit->device_type ?: 'Unknown device' }} · {{ $visit->operating_system ?: 'Unknown OS' }}</div>
-                                            <div class="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{{ $visit->browser ?: 'Unknown browser' }}{{ $visit->browser_version ? ' '.$visit->browser_version : '' }} · {{ $visit->referrer ?: 'Direct visit' }}</div>
+                                            <div class="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">{{ $visit->browser ?: 'Unknown browser' }}{{ $visit->browser_version ? ' '.$visit->browser_version : '' }} · {{ $visit->utm_campaign ? 'Email · '.ucwords(str_replace(['-', '_'], ' ', $visit->utm_campaign)) : ($visit->referrer ?: 'Direct visit') }}</div>
                                         </div>
                                         <strong class="text-sm text-slate-950 dark:text-white">{{ $visit->clicks_count }}</strong>
                                     </div>

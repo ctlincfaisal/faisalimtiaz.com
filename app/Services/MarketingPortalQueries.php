@@ -19,9 +19,10 @@ class MarketingPortalQueries
         $daily = (clone $visits)->selectRaw("DATE(visited_at) as day, COUNT(*) as pageviews, COUNT(DISTINCT NULLIF(session_id, '')) as visitors")
             ->groupByRaw('DATE(visited_at)')->get()->keyBy('day');
         $sourceExpression = "CASE
+            WHEN LOWER(url) LIKE '%utm_source=email%' OR LOWER(url) LIKE '%utm_medium=email%' THEN 'Email campaigns'
             WHEN COALESCE(referrer, '') = '' THEN 'Direct'
             WHEN LOWER(referrer) LIKE '%google.%' OR LOWER(referrer) LIKE '%bing.%' OR LOWER(referrer) LIKE '%yahoo.%' OR LOWER(referrer) LIKE '%duckduckgo.%' THEN 'Organic search'
-            WHEN LOWER(referrer) LIKE '%utm_source=email%' OR LOWER(referrer) LIKE '%mail.google.%' OR LOWER(referrer) LIKE '%mail.yahoo.%' OR LOWER(referrer) LIKE '%outlook.%' THEN 'Email campaigns'
+            WHEN LOWER(referrer) LIKE '%mail.google.%' OR LOWER(referrer) LIKE '%mail.yahoo.%' OR LOWER(referrer) LIKE '%outlook.%' THEN 'Email campaigns'
             WHEN LOWER(referrer) LIKE '%facebook.%' OR LOWER(referrer) LIKE '%instagram.%' OR LOWER(referrer) LIKE '%linkedin.%' OR LOWER(referrer) LIKE '%twitter.%' OR LOWER(referrer) LIKE '%x.com%' OR LOWER(referrer) LIKE '%tiktok.%' THEN 'Social'
             ELSE 'Referrals' END";
         $sourceCounts = (clone $visits)->selectRaw($sourceExpression.' as source, COUNT(*) as total')

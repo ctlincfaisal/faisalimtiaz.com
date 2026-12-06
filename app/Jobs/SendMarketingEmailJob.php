@@ -28,7 +28,7 @@ class SendMarketingEmailJob implements ShouldQueue
 
     public function handle(): void
     {
-        $email = MarketingEmail::with(['opens', 'mailService', 'signature'])->find($this->marketingEmailId);
+        $email = MarketingEmail::with(['opens', 'mailService', 'signature', 'campaign'])->find($this->marketingEmailId);
 
         if (! $email) {
             return;
@@ -53,7 +53,12 @@ class SendMarketingEmailJob implements ShouldQueue
             $unsubscribeUrl = route('marketing.unsubscribe', ['email' => $this->recipient]);
             $isHtml = $email->content_format === 'html';
             $plainBody = MarketingHtml::plainText((string) $email->body, $isHtml);
-            $contentHtml = MarketingHtml::render((string) $email->body, $isHtml);
+            $campaignName = $email->campaign?->name ?: 'direct-email';
+            if (! $isHtml) {
+                $plainBody = MarketingTracking::decoratePlainTextLinks($plainBody, $campaignName, $this->trackingId);
+            }
+            $trackedContent = MarketingTracking::decorateEmailLinks((string) $email->body, $campaignName, $this->trackingId);
+            $contentHtml = MarketingHtml::render($trackedContent, $isHtml);
             $trackingUrl = MarketingTracking::url('marketing.open', ['trackingId' => $this->trackingId]);
             $mailer = $email->mailService
                 ? app('mail.manager')->build([
