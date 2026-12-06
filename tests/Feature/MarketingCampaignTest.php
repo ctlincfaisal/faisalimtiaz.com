@@ -361,6 +361,77 @@ class MarketingCampaignTest extends TestCase
             ->assertJsonPath('records_detail.0.subject', 'Realtime delivery');
     }
 
+    public function test_conversions_page_lists_email_visitors_and_history(): void
+    {
+        $campaign = MarketingCampaign::create([
+            'name' => 'Conversion outreach',
+            'status' => 'completed',
+            'audience_type' => 'manual',
+            'recipient_count' => 1,
+            'sequence_count' => 1,
+            'sent_count' => 1,
+        ]);
+        $email = MarketingEmail::create([
+            'marketing_campaign_id' => $campaign->id,
+            'recipients' => ['visitor@example.com'],
+            'recipient_count' => 1,
+            'subject' => 'Come see the website',
+            'body' => 'Visit us',
+            'delivery_status' => 'delivered',
+            'sent_count' => 1,
+            'sent_at' => now()->subHour(),
+        ]);
+        MarketingEmailOpen::create([
+            'marketing_email_id' => $email->id,
+            'email' => 'visitor@example.com',
+            'tracking_id' => 'conversion-visitor-1',
+            'opened_at' => now()->subMinutes(30),
+            'open_count' => 1,
+        ]);
+        $website = ConnectedWebsite::create([
+            'name' => 'Conversion website',
+            'domain' => 'conversion.example.test',
+            'tracking_key' => Str::random(48),
+            'is_active' => true,
+        ]);
+        WebsiteVisit::create([
+            'connected_website_id' => $website->id,
+            'session_id' => 'conversion-session-1',
+            'url' => 'https://conversion.example.test/pricing?utm_source=email&utm_medium=email&utm_campaign=conversion-outreach&utm_id=conversion-visitor-1',
+            'path' => '/pricing',
+            'visited_at' => now(),
+            'last_seen_at' => now(),
+        ]);
+        $otherWebsite = ConnectedWebsite::create([
+            'name' => 'Other website',
+            'domain' => 'other.example.test',
+            'tracking_key' => Str::random(48),
+            'is_active' => true,
+        ]);
+        WebsiteVisit::create([
+            'connected_website_id' => $otherWebsite->id,
+            'session_id' => 'conversion-session-2',
+            'url' => 'https://other.example.test/?utm_source=email&utm_medium=email&utm_campaign=conversion-outreach&utm_id=conversion-visitor-1',
+            'path' => '/',
+            'visited_at' => now()->subMinutes(5),
+            'last_seen_at' => now()->subMinutes(5),
+        ]);
+
+        $this->withSession(['marketing_authenticated' => true])
+            ->get(route('marketing', ['tab' => 'conversions', 'website_id' => $website->id]))
+            ->assertOk()
+            ->assertSee('Conversions')
+            ->assertSee('visitor@example.com')
+            ->assertSee('Conversion history')
+            ->assertSee('Email sent')
+            ->assertSee('Email opened')
+            ->assertSee('Website visited')
+            ->assertViewHas('conversionVisitors', fn ($visitors) => $visitors->count() === 1
+                && $visitors->first()['visits_count'] === 1
+                && $visitors->first()['emails_count'] === 1
+                && $visitors->first()['opened_count'] === 1);
+    }
+
     public function test_failed_campaign_email_can_be_retried_from_campaign_details(): void
     {
         Queue::fake();

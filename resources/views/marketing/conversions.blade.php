@@ -1,0 +1,120 @@
+@php
+    $conversionVisitors = $conversionVisitors ?? collect();
+    $selectedWebsite = $selectedWebsite ?? null;
+    $connectedWebsites = $connectedWebsites ?? collect();
+    $conversionHistory = $conversionVisitors->keyBy('key');
+@endphp
+
+<div class="flex flex-col gap-6">
+    <div class="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+        <div>
+            <div class="mb-2 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400"><span>Clients</span><span>/</span><span class="font-medium text-violet-500">Conversions</span></div>
+            <h1 class="text-4xl font-semibold tracking-tight text-slate-950 dark:text-white">Conversions</h1>
+            <p class="mt-2 text-slate-500 dark:text-slate-400">See people who arrived from your email links and follow their complete outreach history.</p>
+        </div>
+        @include('marketing.website-selector', ['selectorTab' => 'conversions'])
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="{{ $card }} p-5"><span class="{{ $muted }}">Converted people</span><strong class="mt-2 block text-3xl font-semibold text-emerald-700 dark:text-emerald-300">{{ number_format($conversionVisitors->count()) }}</strong><span class="mt-2 block text-xs text-slate-500 dark:text-slate-400">Unique email recipients</span></div>
+        <div class="{{ $card }} p-5"><span class="{{ $muted }}">Website visits</span><strong class="mt-2 block text-3xl font-semibold text-slate-950 dark:text-white">{{ number_format($conversionVisitors->sum('visits_count')) }}</strong><span class="mt-2 block text-xs text-slate-500 dark:text-slate-400">Visits attributed to email</span></div>
+        <div class="{{ $card }} p-5"><span class="{{ $muted }}">Emails sent</span><strong class="mt-2 block text-3xl font-semibold text-slate-950 dark:text-white">{{ number_format($conversionVisitors->sum('emails_count')) }}</strong><span class="mt-2 block text-xs text-slate-500 dark:text-slate-400">Tracked messages</span></div>
+        <div class="{{ $card }} p-5"><span class="{{ $muted }}">Emails opened</span><strong class="mt-2 block text-3xl font-semibold text-slate-950 dark:text-white">{{ number_format($conversionVisitors->sum('opened_count')) }}</strong><span class="mt-2 block text-xs text-slate-500 dark:text-slate-400">Recipients with an open</span></div>
+    </div>
+
+    <section class="{{ $card }} overflow-hidden">
+        <div class="flex flex-col gap-2 border-b border-slate-200 px-6 py-5 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+            <div><h2 class="text-lg font-semibold text-slate-950 dark:text-white">People from email</h2><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Click a person to see when emails were sent, opened, and followed by a website visit.</p></div>
+            <span class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ $selectedWebsite?->domain ?: 'All connected websites' }}</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[760px] text-left text-sm">
+                <thead class="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
+                    <tr><th class="px-6 py-3">Person</th><th class="px-4 py-3">Last website visit</th><th class="px-4 py-3">Visits</th><th class="px-4 py-3">Emails sent</th><th class="px-4 py-3">Emails opened</th><th class="px-6 py-3 text-right">History</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                    @forelse ($conversionVisitors as $person)
+                        <tr data-conversion-person="{{ $person['key'] }}" tabindex="0" role="button" aria-label="View conversion history for {{ $person['email'] }}" class="cursor-pointer transition hover:bg-emerald-50/50 focus:bg-emerald-50/70 focus:outline-none dark:hover:bg-emerald-500/5 dark:focus:bg-emerald-500/10">
+                            <td class="px-6 py-4"><span class="font-medium text-slate-900 dark:text-slate-100">{{ $person['email'] }}</span><span class="mt-1 block text-xs text-emerald-700 dark:text-emerald-300">Converted</span></td>
+                            <td class="whitespace-nowrap px-4 py-4 text-slate-600 dark:text-slate-300">{{ $person['last_visited_at'] }}</td>
+                            <td class="px-4 py-4 font-medium text-slate-900 dark:text-white">{{ number_format($person['visits_count']) }}</td>
+                            <td class="px-4 py-4 text-slate-600 dark:text-slate-300">{{ number_format($person['emails_count']) }}</td>
+                            <td class="px-4 py-4 text-slate-600 dark:text-slate-300">{{ number_format($person['opened_count']) }}</td>
+                            <td class="px-6 py-4 text-right"><button type="button" data-conversion-open class="inline-flex items-center gap-2 rounded-lg border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-500/30 dark:text-emerald-300 dark:hover:bg-emerald-500/10">View history <i class="bi bi-arrow-right"></i></button></td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="6" class="px-6 py-14 text-center"><i class="bi bi-funnel text-3xl text-slate-300 dark:text-slate-600"></i><p class="mt-3 text-sm text-slate-500 dark:text-slate-400">No email-attributed website visits found for this website yet.</p><p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Visitors will appear after they click a tracked link in one of your emails.</p></td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+
+<div id="conversionHistoryModal" class="fixed inset-0 z-[80] hidden" aria-hidden="true">
+    <button type="button" data-conversion-modal-backdrop class="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px]" aria-label="Close conversion history"></button>
+    <div class="relative flex h-full items-center justify-center overflow-y-auto p-4 md:p-8">
+        <div role="dialog" aria-modal="true" aria-labelledby="conversionHistoryTitle" class="relative my-auto w-full max-w-2xl overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+            <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-slate-700"><div><span class="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Conversion history</span><h2 id="conversionHistoryTitle" class="mt-1 text-xl font-semibold text-slate-900 dark:text-white">Visitor history</h2><p id="conversionHistorySubtitle" class="mt-1 text-sm text-slate-500 dark:text-slate-400"></p></div><button type="button" data-conversion-modal-close class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-700 dark:text-slate-400 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300" aria-label="Close conversion history"><i class="bi bi-x-lg"></i></button></div>
+            <div class="max-h-[calc(100vh-12rem)] overflow-y-auto p-5 md:p-7"><div id="conversionHistoryTimeline" class="relative space-y-5"></div></div>
+        </div>
+    </div>
+</div>
+
+<script>
+(() => {
+    const modal = document.getElementById('conversionHistoryModal');
+    if (!modal) return;
+
+    const historyByPerson = @json($conversionHistory);
+    const title = modal.querySelector('#conversionHistoryTitle');
+    const subtitle = modal.querySelector('#conversionHistorySubtitle');
+    const timeline = modal.querySelector('#conversionHistoryTimeline');
+    const close = () => { modal.classList.add('hidden'); modal.setAttribute('aria-hidden', 'true'); };
+    const iconByType = { 'email-sent': 'bi-send', 'email-opened': 'bi-envelope-open', 'website-visit': 'bi-globe2' };
+    const colorByType = { 'email-sent': 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300', 'email-opened': 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300', 'website-visit': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' };
+
+    const open = key => {
+        const person = historyByPerson[key];
+        if (!person) return;
+        title.textContent = person.email;
+        subtitle.textContent = `${person.visits_count} website visit${person.visits_count === 1 ? '' : 's'} · ${person.emails_count} email${person.emails_count === 1 ? '' : 's'} sent · ${person.opened_count} opened`;
+        timeline.innerHTML = '';
+        person.history.forEach(event => {
+            const item = document.createElement('div');
+            item.className = 'flex gap-3';
+            const icon = document.createElement('span');
+            icon.className = `inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${colorByType[event.type] || 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`;
+            icon.innerHTML = `<i class="bi ${iconByType[event.type] || 'bi-clock-history'}"></i>`;
+            const content = document.createElement('div');
+            content.className = 'min-w-0 flex-1 border-b border-slate-200 pb-5 dark:border-slate-800';
+            const heading = document.createElement('div');
+            heading.className = 'flex flex-wrap items-center justify-between gap-2';
+            const label = document.createElement('strong');
+            label.className = 'text-sm font-semibold text-slate-900 dark:text-white';
+            label.textContent = event.label;
+            const time = document.createElement('time');
+            time.className = 'text-xs text-slate-500 dark:text-slate-400';
+            time.textContent = event.time || 'Not recorded';
+            heading.append(label, time);
+            const detail = document.createElement('p');
+            detail.className = 'mt-1 text-sm text-slate-600 dark:text-slate-300';
+            detail.textContent = event.detail || '';
+            content.append(heading, detail);
+            item.append(icon, content);
+            timeline.appendChild(item);
+        });
+        modal.classList.remove('hidden');
+        modal.setAttribute('aria-hidden', 'false');
+    };
+
+    document.querySelectorAll('[data-conversion-person]').forEach(row => {
+        row.addEventListener('click', event => { if (!event.target.closest('button')) open(row.dataset.conversionPerson); });
+        row.addEventListener('keydown', event => { if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('button')) { event.preventDefault(); open(row.dataset.conversionPerson); } });
+        row.querySelector('[data-conversion-open]')?.addEventListener('click', () => open(row.dataset.conversionPerson));
+    });
+    modal.querySelector('[data-conversion-modal-backdrop]')?.addEventListener('click', close);
+    modal.querySelector('[data-conversion-modal-close]')?.addEventListener('click', close);
+    document.addEventListener('keydown', event => { if (event.key === 'Escape' && !modal.classList.contains('hidden')) close(); });
+})();
+</script>

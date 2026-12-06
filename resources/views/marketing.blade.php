@@ -1152,8 +1152,8 @@
                 <span>Followup email</span>
             </a>
             --}}
-            <details class="group" @if (in_array($activeTab, ['active-clients', 'contacts-all', 'leads-generate', 'leads', 'contacts', 'email-groups'], true)) open @endif>
-                <summary class="{{ $navBase }} {{ in_array($activeTab, ['active-clients', 'contacts-all', 'leads-generate', 'leads', 'contacts', 'email-groups'], true) ? $navActive : '' }} cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+            <details class="group" @if (in_array($activeTab, ['active-clients', 'conversions', 'contacts-all', 'leads-generate', 'leads', 'contacts', 'email-groups'], true)) open @endif>
+                <summary class="{{ $navBase }} {{ in_array($activeTab, ['active-clients', 'conversions', 'contacts-all', 'leads-generate', 'leads', 'contacts', 'email-groups'], true) ? $navActive : '' }} cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                     <i class="bi bi-people"></i>
                     <span>Clients</span>
                     <i class="bi bi-chevron-down ml-auto text-xs transition group-open:rotate-180"></i>
@@ -1170,6 +1170,10 @@
                     <a class="{{ $navBase }} {{ $activeTab === 'active-clients' ? $navSubActive : '' }}" href="{{ route('marketing', ['tab' => 'active-clients']) }}" @if ($activeTab === 'active-clients') aria-current="page" @endif>
                         <i class="bi bi-person-check"></i>
                         <span>Active Clients</span>
+                    </a>
+                    <a class="{{ $navBase }} {{ $activeTab === 'conversions' ? $navSubActive : '' }}" href="{{ route('marketing', ['tab' => 'conversions']) }}" @if ($activeTab === 'conversions') aria-current="page" @endif>
+                        <i class="bi bi-funnel"></i>
+                        <span>Conversions</span>
                     </a>
                     <a class="{{ $navBase }} {{ $activeTab === 'contacts-all' ? $navSubActive : '' }}" href="{{ route('marketing', ['tab' => 'contacts-all']) }}" @if ($activeTab === 'contacts-all') aria-current="page" @endif>
                         <i class="bi bi-person-lines-fill"></i>
@@ -2307,6 +2311,8 @@
                         </table>
                     </div>
                     <p class="mt-4 text-xs text-slate-500 dark:text-slate-400">Only recipients with a recorded open are shown. Date opened is the first recorded open. Tracking depends on email images loading. Export includes the currently filtered records.</p>
+                @elseif ($activeTab === 'conversions')
+                    @include('marketing.conversions', ['conversionVisitors' => $conversionVisitors, 'selectedWebsite' => $selectedWebsite, 'connectedWebsites' => $connectedWebsites, 'card' => $card, 'muted' => $muted])
                 @elseif ($activeTab === 'email-groups')
                     @include('marketing.email-groups')
                 @elseif ($activeTab === 'contacts')

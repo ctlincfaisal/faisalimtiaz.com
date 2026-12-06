@@ -1129,7 +1129,7 @@ class MainController extends Controller
             $activeTab = 'campaigns-create';
         }
 
-        if (! in_array($activeTab, ['dashboard', 'send', 'campaigns-create', 'campaigns-list', 'campaigns-detail', 'sent-emails', 'sent-email-detail', 'followups', 'followups-create', 'followups-edit', 'contacts', 'contacts-all', 'active-clients', 'leads-generate', 'leads', 'email-groups', 'contact-form', 'contact-form-detail', 'templates-create', 'templates-list', 'templates-edit', 'analytics', 'performance', 'settings', 'ai-chatbot'], true)) {
+        if (! in_array($activeTab, ['dashboard', 'send', 'campaigns-create', 'campaigns-list', 'campaigns-detail', 'sent-emails', 'sent-email-detail', 'followups', 'followups-create', 'followups-edit', 'contacts', 'contacts-all', 'active-clients', 'conversions', 'leads-generate', 'leads', 'email-groups', 'contact-form', 'contact-form-detail', 'templates-create', 'templates-list', 'templates-edit', 'analytics', 'performance', 'settings', 'ai-chatbot'], true)) {
             $activeTab = 'dashboard';
         }
 
@@ -1205,6 +1205,7 @@ class MainController extends Controller
         $selectedContactFormEntry = null;
         $contactStatuses = collect();
         $activeClients = collect();
+        $conversionVisitors = collect();
         $allContacts = collect();
         $allContactCategories = collect();
         $allContactsReady = true;
@@ -1340,7 +1341,7 @@ class MainController extends Controller
             Schema::hasColumn('marketing_templates', 'subject_options') || throw new \RuntimeException('Marketing template subject options column is missing.');
             WebsiteVisit::query()->limit(1)->exists();
             WebsiteClick::query()->limit(1)->exists();
-            if (in_array($activeTab, ['analytics', 'performance', 'settings', 'campaigns-list', 'campaigns-detail'], true)) {
+            if (in_array($activeTab, ['analytics', 'performance', 'settings', 'campaigns-list', 'campaigns-detail', 'conversions'], true)) {
             $connectedWebsites = ConnectedWebsite::query()->latest()->get();
             if ($activeTab === 'settings' && $connectedWebsites->isNotEmpty()) {
                 $connectedWebsiteLiveIds = WebsiteVisit::query()
@@ -1461,6 +1462,9 @@ class MainController extends Controller
             $deviceBreakdown = $summary['devices'];
             $countryBreakdown = $summary['countries'];
             $analyticsAvgSessionSeconds = $summary['duration'];
+            }
+            if ($activeTab === 'conversions') {
+                $conversionVisitors = $this->marketingConversionVisitors($selectedWebsite);
             }
             if (in_array($activeTab, ['contact-form', 'contact-form-detail'], true)) {
                 $contactFormCount = Contact::query()->count();
@@ -1587,6 +1591,7 @@ class MainController extends Controller
             $dashboardLeadCategories = collect();
             $dashboardCountryBreakdown = collect();
             $dashboardTopPages = collect();
+            $conversionVisitors = collect();
         }
         }
 
@@ -2203,6 +2208,7 @@ class MainController extends Controller
             'connectedWebsiteLiveIds' => $connectedWebsiteLiveIds,
             'selectedWebsite' => $selectedWebsite,
             'selectedWebsiteId' => $selectedWebsiteId,
+            'conversionVisitors' => $conversionVisitors,
             'settingsTab' => $settingsTab,
             'emailSettingsTab' => $emailSettingsTab,
             'mailServices' => $mailServices,
@@ -2490,6 +2496,177 @@ class MainController extends Controller
             ->whereNotNull('session_id');
 
         return $query->distinct()->count('session_id');
+    }
+
+    private function marketingConversionVisitors(?ConnectedWebsite $selectedWebsite): Collection
+    {
+        $visits = WebsiteVisit::query()
+            ->when($selectedWebsite, fn ($query) => $query->where('connected_website_id', $selectedWebsite->id))
+            ->where(function ($query) {
+                $query->whereNull('city')
+                    ->orWhereNull('region')
+                    ->orWhereNull('country')
+                    ->orWhere(function ($query) {
+                        $query->where('city', '<>', 'Mountain View')
+                            ->orWhere('region', '<>', 'California')
+                            ->orWhere('country', '<>', 'United States');
+                    });
+            })
+            ->whereNotNull('session_id')
+            ->whereRaw('LOWER(url) LIKE ?', ['%utm_source=email%'])
+            ->whereRaw('LOWER(url) LIKE ?', ['%utm_id=%'])
+            ->latest('visited_at')
+            ->get(['id', 'session_id', 'url', 'path', 'visited_at', 'ip_address', 'country', 'region', 'city', 'device_type', 'browser', 'operating_system']);
+
+        $parsedVisits = $visits->map(function ($visit) {
+            $queryString = parse_url((string) $visit->url, PHP_URL_QUERY);
+            $parameters = [];
+
+            if (is_string($queryString) && $queryString !== '') {
+                parse_str($queryString, $parameters);
+            }
+
+            return [
+                'visit' => $visit,
+                'tracking_id' => strtolower(trim((string) ($parameters['utm_id'] ?? ''))),
+            ];
+        })->filter(fn (array $record) => $record['tracking_id'] !== '')->values();
+
+        if ($parsedVisits->isEmpty()) {
+            return collect();
+        }
+
+        $trackingIds = $parsedVisits->pluck('tracking_id')->unique()->values();
+        $emailTrackers = MarketingEmailOpen::query()
+            ->whereIn('tracking_id', $trackingIds)
+            ->get(['id', 'marketing_email_id', 'email', 'tracking_id', 'opened_at'])
+            ->keyBy(fn ($tracker) => strtolower(trim((string) $tracker->tracking_id)));
+        $followupTrackers = MarketingFollowupEmailOpen::query()
+            ->whereIn('tracking_id', $trackingIds)
+            ->get(['id', 'marketing_followup_email_id', 'email', 'tracking_id', 'opened_at'])
+            ->keyBy(fn ($tracker) => strtolower(trim((string) $tracker->tracking_id)));
+
+        $campaignEmails = MarketingEmail::with('campaign')
+            ->whereIn('id', $emailTrackers->pluck('marketing_email_id')->unique())
+            ->get()
+            ->keyBy('id');
+        $followupEmails = MarketingFollowupEmail::with('originalEmail.campaign')
+            ->whereIn('id', $followupTrackers->pluck('marketing_followup_email_id')->unique())
+            ->get()
+            ->keyBy('id');
+
+        $people = [];
+
+        foreach ($parsedVisits as $parsedVisit) {
+            $trackingId = $parsedVisit['tracking_id'];
+            $tracker = $emailTrackers->get($trackingId);
+            $emailRecord = $tracker ? $campaignEmails->get($tracker->marketing_email_id) : null;
+            $isFollowup = false;
+
+            if (! $tracker) {
+                $tracker = $followupTrackers->get($trackingId);
+                $emailRecord = $tracker ? $followupEmails->get($tracker->marketing_followup_email_id) : null;
+                $isFollowup = true;
+            }
+
+            if (! $tracker || ! $emailRecord) {
+                continue;
+            }
+
+            $personEmail = strtolower(trim((string) $tracker->email));
+            if ($personEmail === '') {
+                continue;
+            }
+
+            $personKey = sha1($personEmail);
+            if (! isset($people[$personKey])) {
+                $people[$personKey] = [
+                    'key' => $personKey,
+                    'email' => $personEmail,
+                    'visits' => [],
+                    'email_events' => [],
+                    'last_visited_timestamp' => 0,
+                ];
+            }
+
+            $trackerKey = ($isFollowup ? 'followup-' : 'email-').$trackingId;
+            if (! isset($people[$personKey]['email_events'][$trackerKey])) {
+                $campaignName = $isFollowup
+                    ? ($emailRecord->originalEmail?->campaign?->name ?: 'Follow-up email')
+                    : ($emailRecord->campaign?->name ?: 'Direct email');
+                $sentAt = $emailRecord->sent_at;
+                $openedAt = $tracker->opened_at;
+
+                $people[$personKey]['email_events'][$trackerKey] = [
+                    'subject' => (string) $emailRecord->subject,
+                    'campaign' => $campaignName,
+                    'sent_at' => optional($sentAt)->format('M d, Y h:i A'),
+                    'sent_timestamp' => optional($sentAt)->timestamp ?: 0,
+                    'opened_at' => optional($openedAt)->format('M d, Y h:i A'),
+                    'opened_timestamp' => optional($openedAt)->timestamp ?: 0,
+                ];
+            }
+
+            $visit = $parsedVisit['visit'];
+            $visitedTimestamp = optional($visit->visited_at)->timestamp ?: 0;
+            $people[$personKey]['visits'][] = [
+                'path' => $visit->path ?: (parse_url((string) $visit->url, PHP_URL_PATH) ?: '/'),
+                'visited_at' => optional($visit->visited_at)->format('M d, Y h:i A'),
+                'visited_timestamp' => $visitedTimestamp,
+                'location' => collect([$visit->city, $visit->region, $visit->country])->filter()->join(', ') ?: 'Unknown location',
+                'device' => collect([$visit->device_type, $visit->operating_system])->filter()->join(' · ') ?: 'Unknown device',
+                'browser' => collect([$visit->browser])->filter()->join(' · ') ?: 'Unknown browser',
+            ];
+            $people[$personKey]['last_visited_timestamp'] = max($people[$personKey]['last_visited_timestamp'], $visitedTimestamp);
+        }
+
+        return collect($people)->map(function (array $person) {
+            $history = [];
+
+            foreach ($person['email_events'] as $emailEvent) {
+                if ($emailEvent['sent_timestamp']) {
+                    $history[] = [
+                        'type' => 'email-sent',
+                        'label' => 'Email sent',
+                        'time' => $emailEvent['sent_at'],
+                        'timestamp' => $emailEvent['sent_timestamp'],
+                        'detail' => $emailEvent['campaign'].' · '.$emailEvent['subject'],
+                    ];
+                }
+                if ($emailEvent['opened_timestamp']) {
+                    $history[] = [
+                        'type' => 'email-opened',
+                        'label' => 'Email opened',
+                        'time' => $emailEvent['opened_at'],
+                        'timestamp' => $emailEvent['opened_timestamp'],
+                        'detail' => $emailEvent['campaign'].' · '.$emailEvent['subject'],
+                    ];
+                }
+            }
+
+            foreach ($person['visits'] as $visit) {
+                $history[] = [
+                    'type' => 'website-visit',
+                    'label' => 'Website visited',
+                    'time' => $visit['visited_at'],
+                    'timestamp' => $visit['visited_timestamp'],
+                    'detail' => $visit['path'].' · '.$visit['location'],
+                ];
+            }
+
+            usort($history, fn (array $left, array $right) => $left['timestamp'] <=> $right['timestamp']);
+
+            return [
+                'key' => $person['key'],
+                'email' => $person['email'],
+                'visits_count' => count($person['visits']),
+                'emails_count' => count($person['email_events']),
+                'opened_count' => collect($person['email_events'])->where('opened_timestamp', '>', 0)->count(),
+                'last_visited_at' => collect($person['visits'])->sortByDesc('visited_timestamp')->first()['visited_at'] ?? 'Not recorded',
+                'last_visited_timestamp' => $person['last_visited_timestamp'],
+                'history' => array_values($history),
+            ];
+        })->sortByDesc('last_visited_timestamp')->values();
     }
 
     private function campaignWebsiteConversions(MarketingCampaign $campaign, ?ConnectedWebsite $selectedWebsite): int
