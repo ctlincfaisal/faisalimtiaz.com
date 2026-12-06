@@ -13,6 +13,7 @@ use App\Models\MarketingLead;
 use App\Models\MarketingMailService;
 use App\Models\MarketingSignature;
 use App\Models\ConnectedWebsite;
+use App\Models\WebsiteClick;
 use App\Models\WebsiteVisit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -402,6 +403,17 @@ class MarketingCampaignTest extends TestCase
             'visited_at' => now(),
             'last_seen_at' => now(),
         ]);
+        $visit = WebsiteVisit::query()->where('session_id', 'conversion-session-1')->firstOrFail();
+        WebsiteClick::create([
+            'connected_website_id' => $website->id,
+            'website_visit_id' => $visit->id,
+            'session_id' => 'conversion-session-1',
+            'url' => 'https://conversion.example.test/pricing?utm_source=email&utm_id=conversion-visitor-1',
+            'path' => '/pricing',
+            'element' => 'a',
+            'element_text' => 'View pricing',
+            'clicked_at' => now(),
+        ]);
         $otherWebsite = ConnectedWebsite::create([
             'name' => 'Other website',
             'domain' => 'other.example.test',
@@ -422,10 +434,10 @@ class MarketingCampaignTest extends TestCase
             ->assertOk()
             ->assertSee('Conversions')
             ->assertSee('visitor@example.com')
-            ->assertSee('Conversion journey')
             ->assertSee('Email sent')
             ->assertSee('Email opened')
             ->assertSee('Website visited')
+            ->assertSee('View pricing')
             ->assertViewHas('conversionVisitors', fn ($visitors) => $visitors->count() === 1
                 && $visitors->first()['visits_count'] === 1
                 && $visitors->first()['emails_count'] === 1

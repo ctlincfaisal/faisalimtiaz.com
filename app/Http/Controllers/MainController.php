@@ -2536,6 +2536,11 @@ class MainController extends Controller
             return collect();
         }
 
+        $clicksByVisit = WebsiteClick::query()
+            ->whereIn('website_visit_id', $visits->pluck('id'))
+            ->orderBy('clicked_at')
+            ->get(['website_visit_id', 'path', 'element', 'element_text', 'clicked_at'])
+            ->groupBy('website_visit_id');
         $trackingIds = $parsedVisits->pluck('tracking_id')->unique()->values();
         $emailTrackers = MarketingEmailOpen::query()
             ->whereIn('tracking_id', $trackingIds)
@@ -2616,6 +2621,11 @@ class MainController extends Controller
                 'location' => collect([$visit->city, $visit->region, $visit->country])->filter()->join(', ') ?: 'Unknown location',
                 'device' => collect([$visit->device_type, $visit->operating_system])->filter()->join(' · ') ?: 'Unknown device',
                 'browser' => collect([$visit->browser])->filter()->join(' · ') ?: 'Unknown browser',
+                'interactions' => $clicksByVisit->get($visit->id, collect())->map(fn ($click) => [
+                    'path' => $click->path ?: '/',
+                    'label' => trim((string) ($click->element_text ?: $click->element ?: 'Page interaction')),
+                    'time' => optional($click->clicked_at)->format('M d, Y h:i A'),
+                ])->values()->all(),
             ];
             $people[$personKey]['last_visited_timestamp'] = max($people[$personKey]['last_visited_timestamp'], $visitedTimestamp);
         }
@@ -2651,6 +2661,7 @@ class MainController extends Controller
                     'time' => $visit['visited_at'],
                     'timestamp' => $visit['visited_timestamp'],
                     'detail' => $visit['path'].' · '.$visit['location'],
+                    'interactions' => $visit['interactions'],
                 ];
             }
 

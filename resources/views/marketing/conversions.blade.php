@@ -54,12 +54,9 @@
 <div id="conversionHistoryModal" class="fixed inset-0 z-[80] hidden" aria-hidden="true">
     <button type="button" data-conversion-modal-backdrop class="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px]" aria-label="Close conversion history"></button>
     <div class="relative flex h-full items-center justify-center overflow-y-auto p-4 md:p-8">
-        <div role="dialog" aria-modal="true" aria-labelledby="conversionHistoryTitle" class="relative my-auto w-full max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
-            <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-5 md:px-7 dark:border-slate-700"><div><div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300"><span class="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"><i class="bi bi-signpost-2"></i></span>Conversion journey</div><h2 id="conversionHistoryTitle" class="mt-3 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Visitor history</h2><p id="conversionHistorySubtitle" class="mt-1 text-sm text-slate-500 dark:text-slate-400"></p></div><button type="button" data-conversion-modal-close class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-700 dark:text-slate-400 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300" aria-label="Close conversion history"><i class="bi bi-x-lg"></i></button></div>
-            <div class="max-h-[calc(100vh-10rem)] overflow-y-auto p-5 md:p-7">
-                <div id="conversionJourneyStages" class="mt-6 grid gap-2 sm:grid-cols-3"></div>
-                <div class="mt-7 p-0"><div class="mb-4 flex items-center justify-between gap-3"><div><h3 class="text-base font-semibold text-slate-900 dark:text-white">What happened</h3><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">The journey is ordered from the first email touch to the conversion.</p></div><span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300"><i class="bi bi-arrow-down"></i> Conversion flow</span></div><div id="conversionHistoryTimeline" class="relative"></div></div>
-            </div>
+        <div role="dialog" aria-modal="true" aria-label="Conversion history" class="relative my-auto w-full max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+            <button type="button" data-conversion-modal-close class="absolute right-4 top-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-700 dark:text-slate-400 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300" aria-label="Close conversion history"><i class="bi bi-x-lg"></i></button>
+            <div class="max-h-[calc(100vh-10rem)] overflow-y-auto p-5 pt-8 md:p-8 md:pt-10"><div id="conversionHistoryTimeline" class="relative"></div></div>
         </div>
     </div>
 </div>
@@ -75,44 +72,16 @@
     if (!modal) return;
 
     const historyByPerson = @json($conversionHistory);
-    const title = modal.querySelector('#conversionHistoryTitle');
-    const subtitle = modal.querySelector('#conversionHistorySubtitle');
-    const stages = modal.querySelector('#conversionJourneyStages');
     const timeline = modal.querySelector('#conversionHistoryTimeline');
     const close = () => { modal.classList.add('hidden'); modal.setAttribute('aria-hidden', 'true'); };
     const iconByType = { 'email-sent': 'bi-send', 'email-opened': 'bi-envelope-open', 'website-visit': 'bi-globe2' };
     const colorByType = { 'email-sent': 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300', 'email-opened': 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300', 'website-visit': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' };
-    const stageMeta = [{ type: 'email-sent', label: 'Email sent', icon: 'bi-send' }, { type: 'email-opened', label: 'Email opened', icon: 'bi-envelope-open' }, { type: 'website-visit', label: 'Website visited', icon: 'bi-globe2' }];
 
     const open = key => {
         const person = historyByPerson[key];
         if (!person) return;
-        title.textContent = person.email;
-        subtitle.textContent = `${person.visits_count} website visit${person.visits_count === 1 ? '' : 's'} · ${person.emails_count} email${person.emails_count === 1 ? '' : 's'} sent · ${person.opened_count} opened`;
-        stages.innerHTML = '';
-        stageMeta.forEach((stage, index) => {
-            const completed = person.history.some(event => event.type === stage.type);
-            const wrapper = document.createElement('div');
-            wrapper.className = 'flex items-center gap-2';
-            const card = document.createElement('div');
-            card.className = `flex min-w-0 flex-1 items-center gap-2 py-2.5 ${completed ? 'text-slate-700 dark:text-slate-200' : 'opacity-60 text-slate-500 dark:text-slate-400'}`;
-            const icon = document.createElement('span');
-            icon.className = `inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${completed ? colorByType[stage.type] : 'bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-500'}`;
-            icon.innerHTML = `<i class="bi ${stage.icon}"></i>`;
-            const label = document.createElement('span');
-            label.className = `truncate text-xs font-semibold ${completed ? 'text-slate-700 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400'}`;
-            label.textContent = stage.label;
-            card.append(icon, label);
-            wrapper.appendChild(card);
-            if (index < stageMeta.length - 1) {
-                const arrow = document.createElement('i');
-                arrow.className = 'bi bi-chevron-right shrink-0 text-slate-300 dark:text-slate-600';
-                wrapper.appendChild(arrow);
-            }
-            stages.appendChild(wrapper);
-        });
         timeline.innerHTML = '';
-        person.history.forEach((event, index) => {
+        person.history.forEach(event => {
             const item = document.createElement('div');
             item.dataset.conversionTimelineItem = '';
             item.className = 'relative grid grid-cols-[2.25rem_minmax(0,1fr)] gap-4 pb-5 last:pb-0';
@@ -144,6 +113,27 @@
             detail.textContent = event.detail || '';
             card.append(heading, detail);
             if (event.type === 'website-visit') {
+                const visitDetails = document.createElement('div');
+                visitDetails.className = 'mt-3 space-y-2 text-xs text-slate-500 dark:text-slate-400';
+                if (event.interactions?.length) {
+                    const interactionLabel = document.createElement('div');
+                    interactionLabel.className = 'flex items-start gap-2';
+                    interactionLabel.innerHTML = '<i class="bi bi-cursor mt-0.5 text-emerald-600 dark:text-emerald-300"></i>';
+                    const interactionText = document.createElement('span');
+                    interactionText.textContent = `Interacted ${event.interactions.length} time${event.interactions.length === 1 ? '' : 's'}`;
+                    interactionLabel.appendChild(interactionText);
+                    visitDetails.appendChild(interactionLabel);
+                    event.interactions.forEach(interaction => {
+                        const interactionItem = document.createElement('div');
+                        interactionItem.className = 'ml-5 flex items-start gap-2 text-slate-600 dark:text-slate-300';
+                        interactionItem.innerHTML = '<i class="bi bi-arrow-return-right mt-0.5 text-slate-400"></i>';
+                        const interactionText = document.createElement('span');
+                        interactionText.textContent = `${interaction.label} · ${interaction.path}${interaction.time ? ` · ${interaction.time}` : ''}`;
+                        interactionItem.appendChild(interactionText);
+                        visitDetails.appendChild(interactionItem);
+                    });
+                }
+                card.appendChild(visitDetails);
                 const explanation = document.createElement('p');
                 explanation.className = 'mt-3 flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300';
                 explanation.innerHTML = '<i class="bi bi-check2-circle"></i><span>Counted as a conversion because this visit came through a tracked email link.</span>';
