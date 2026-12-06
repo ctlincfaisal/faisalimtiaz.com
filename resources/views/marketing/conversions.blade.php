@@ -34,7 +34,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                     @forelse ($conversionVisitors as $person)
-                        <tr data-conversion-person="{{ $person['key'] }}" tabindex="0" role="button" aria-label="View conversion history for {{ $person['email'] }}" class="cursor-pointer transition hover:bg-emerald-50/50 focus:bg-emerald-50/70 focus:outline-none dark:hover:bg-emerald-500/5 dark:focus:bg-emerald-500/10">
+                        <tr data-conversion-person="{{ $person['key'] }}" tabindex="0" role="button" aria-label="View conversion history for {{ $person['email'] }}" class="conversion-person-row cursor-pointer transition focus:outline-none">
                             <td class="px-6 py-4"><span class="font-medium text-slate-900 dark:text-slate-100">{{ $person['email'] }}</span><span class="mt-1 block text-xs text-emerald-700 dark:text-emerald-300">Converted</span></td>
                             <td class="whitespace-nowrap px-4 py-4 text-slate-600 dark:text-slate-300">{{ $person['last_visited_at'] }}</td>
                             <td class="px-4 py-4 font-medium text-slate-900 dark:text-white">{{ number_format($person['visits_count']) }}</td>
@@ -55,13 +55,17 @@
     <button type="button" data-conversion-modal-backdrop class="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px]" aria-label="Close conversion history"></button>
     <div class="relative flex h-full items-center justify-center overflow-y-auto p-4 md:p-8">
         <div role="dialog" aria-modal="true" aria-label="Conversion history" class="relative my-auto w-full max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
-            <button type="button" data-conversion-modal-close class="absolute right-4 top-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-700 dark:text-slate-400 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300" aria-label="Close conversion history"><i class="bi bi-x-lg"></i></button>
-            <div class="max-h-[calc(100vh-10rem)] overflow-y-auto p-5 pt-8 md:p-8 md:pt-10"><div id="conversionHistoryTimeline" class="relative"></div></div>
+            <div class="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 md:px-7 dark:border-slate-700"><div class="min-w-0 pr-4"><span class="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Conversion history</span><h2 id="conversionHistoryTitle" class="mt-1 truncate text-xl font-semibold text-slate-900 dark:text-white">Visitor journey</h2><p id="conversionHistorySubtitle" class="mt-1 text-sm text-slate-500 dark:text-slate-400"></p></div><button type="button" data-conversion-modal-close class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-emerald-50 hover:text-emerald-700 dark:text-slate-400 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300" aria-label="Close conversion history"><i class="bi bi-x-lg"></i></button></div>
+            <div class="max-h-[calc(100vh-10rem)] overflow-y-auto p-5 md:p-8"><div id="conversionHistoryTimeline" class="relative"></div></div>
         </div>
     </div>
 </div>
 
 <style>
+    .marketing-dashboard .conversion-person-row:hover,
+    .marketing-dashboard .conversion-person-row:focus-visible { background-color: #ecfdf5 !important; }
+    .dark .marketing-dashboard .conversion-person-row:hover,
+    .dark .marketing-dashboard .conversion-person-row:focus-visible { background-color: rgba(16, 185, 129, .10) !important; }
     #conversionHistoryModal [data-conversion-timeline-item]:not(:last-child)::after { content: ''; position: absolute; left: 1.1rem; top: 2.7rem; bottom: -.35rem; width: 2px; background: linear-gradient(to bottom, rgb(167 243 208), rgb(226 232 240)); }
     .dark #conversionHistoryModal [data-conversion-timeline-item]:not(:last-child)::after { background: linear-gradient(to bottom, rgb(6 95 70), rgb(51 65 85)); }
 </style>
@@ -72,6 +76,8 @@
     if (!modal) return;
 
     const historyByPerson = @json($conversionHistory);
+    const title = modal.querySelector('#conversionHistoryTitle');
+    const subtitle = modal.querySelector('#conversionHistorySubtitle');
     const timeline = modal.querySelector('#conversionHistoryTimeline');
     const close = () => { modal.classList.add('hidden'); modal.setAttribute('aria-hidden', 'true'); };
     const iconByType = { 'email-sent': 'bi-send', 'email-opened': 'bi-envelope-open', 'website-visit': 'bi-globe2' };
@@ -80,6 +86,8 @@
     const open = key => {
         const person = historyByPerson[key];
         if (!person) return;
+        title.textContent = person.email;
+        subtitle.textContent = `${person.visits_count} website visit${person.visits_count === 1 ? '' : 's'} · ${person.emails_count} email${person.emails_count === 1 ? '' : 's'} sent · ${person.opened_count} opened`;
         timeline.innerHTML = '';
         person.history.forEach(event => {
             const item = document.createElement('div');
