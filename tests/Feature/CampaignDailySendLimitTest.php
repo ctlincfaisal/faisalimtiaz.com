@@ -103,6 +103,23 @@ class CampaignDailySendLimitTest extends TestCase
         $this->assertSame('completed', $campaign->fresh()->status);
     }
 
+    public function test_paused_campaign_email_jobs_are_deferred_without_sending(): void
+    {
+        Queue::fake();
+        $campaign = $this->campaign();
+        $campaign->update(['status' => 'paused']);
+        $email = $this->email($campaign);
+
+        (new SendMarketingEmailJob($email->id, 'visitor@example.test', 'test-track'))->handle();
+
+        $this->assertSame('pending', $email->fresh()->delivery_status);
+        Queue::assertPushed(SendMarketingEmailJob::class, function ($job) use ($email) {
+            return $job->marketingEmailId === $email->id
+                && $job->delay->greaterThanOrEqualTo(now()->addSeconds(50))
+                && $job->delay->lessThanOrEqualTo(now()->addSeconds(70));
+        });
+    }
+
     public function test_failed_attempts_use_allowance_but_do_not_affect_another_campaign(): void
     {
         Queue::fake();

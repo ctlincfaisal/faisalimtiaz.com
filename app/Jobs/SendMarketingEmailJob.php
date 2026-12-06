@@ -38,6 +38,18 @@ class SendMarketingEmailJob implements ShouldQueue
             return;
         }
 
+        if ($email->campaign?->status === 'paused') {
+            self::dispatch($this->marketingEmailId, $this->recipient, $this->trackingId)
+                ->onConnection('database')
+                ->delay(now()->addMinute());
+
+            return;
+        }
+
+        if ($email->campaign?->status === 'stopped') {
+            return;
+        }
+
         $resumeAt = app(CampaignDailySendLimit::class)->reserve($email);
         if ($resumeAt) {
             // A new delayed job also works with the existing worker's --tries=1 setting.

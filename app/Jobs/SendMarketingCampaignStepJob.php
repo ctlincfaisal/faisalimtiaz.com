@@ -31,7 +31,19 @@ class SendMarketingCampaignStepJob implements ShouldQueue
     {
         $campaign = MarketingCampaign::find($this->campaignId);
         $step = MarketingCampaignStep::query()->where('marketing_campaign_id', $this->campaignId)->find($this->stepId);
-        if (! $campaign || ! $step || ! in_array($campaign->status, ['queued', 'running'], true)) {
+        if (! $campaign || ! $step) {
+            return;
+        }
+
+        if ($campaign->status === 'paused') {
+            self::dispatch($this->campaignId, $this->stepId, $this->recipient, $this->sendDelaySeconds)
+                ->onConnection('database')
+                ->delay(now()->addMinute());
+
+            return;
+        }
+
+        if (! in_array($campaign->status, ['queued', 'running'], true)) {
             return;
         }
 

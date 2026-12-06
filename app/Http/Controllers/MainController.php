@@ -3083,6 +3083,48 @@ class MainController extends Controller
             ->with('marketing_success', 'A new campaign was created and queued for delivery.');
     }
 
+    public function pauseMarketingCampaign(MarketingCampaign $campaign): RedirectResponse
+    {
+        if (! in_array($campaign->status, ['queued', 'running'], true)) {
+            return back()->with('marketing_error', 'Only queued or running campaigns can be paused.');
+        }
+
+        $campaign->update([
+            'status' => 'paused',
+            'completed_at' => null,
+        ]);
+
+        return back()->with('marketing_success', 'Campaign paused. Pending emails will remain queued until you resume it.');
+    }
+
+    public function resumeMarketingCampaign(MarketingCampaign $campaign): RedirectResponse
+    {
+        if ($campaign->status !== 'paused') {
+            return back()->with('marketing_error', 'Only paused campaigns can be resumed.');
+        }
+
+        $campaign->update([
+            'status' => $campaign->started_at || $campaign->pending_emails > 0 ? 'running' : 'queued',
+            'completed_at' => null,
+        ]);
+
+        return back()->with('marketing_success', 'Campaign resumed. Pending emails will continue through the queue.');
+    }
+
+    public function stopMarketingCampaign(MarketingCampaign $campaign): RedirectResponse
+    {
+        if (! in_array($campaign->status, ['queued', 'running', 'paused'], true)) {
+            return back()->with('marketing_error', 'This campaign is no longer active.');
+        }
+
+        $campaign->update([
+            'status' => 'stopped',
+            'completed_at' => null,
+        ]);
+
+        return back()->with('marketing_success', 'Campaign stopped. Its remaining emails will not be sent.');
+    }
+
     public function deleteMarketingCampaign(MarketingCampaign $campaign): RedirectResponse
     {
         $emailIds = MarketingEmail::query()

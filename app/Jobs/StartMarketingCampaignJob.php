@@ -19,7 +19,19 @@ class StartMarketingCampaignJob implements ShouldQueue
     public function handle(): void
     {
         $campaign = MarketingCampaign::with('steps')->find($this->campaignId);
-        if (! $campaign || ! in_array($campaign->status, ['queued', 'running'], true)) {
+        if (! $campaign) {
+            return;
+        }
+
+        if ($campaign->status === 'paused') {
+            self::dispatch($this->campaignId)
+                ->onConnection('database')
+                ->delay(now()->addMinute());
+
+            return;
+        }
+
+        if (! in_array($campaign->status, ['queued', 'running'], true)) {
             return;
         }
 

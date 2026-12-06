@@ -108,6 +108,37 @@ class MarketingCampaignTest extends TestCase
         Queue::assertPushed(StartMarketingCampaignJob::class, 1);
     }
 
+    public function test_campaign_can_be_paused_resumed_and_stopped(): void
+    {
+        $campaign = MarketingCampaign::create([
+            'name' => 'Controllable campaign',
+            'status' => 'running',
+            'audience_type' => 'manual',
+            'manual_recipients' => ['one@example.com'],
+            'recipient_count' => 1,
+            'pending_emails' => 1,
+            'started_at' => now(),
+        ]);
+
+        $this->withSession(['marketing_authenticated' => true])
+            ->post(route('marketing.campaigns.pause', $campaign))
+            ->assertRedirect()
+            ->assertSessionHas('marketing_success');
+        $this->assertSame('paused', $campaign->fresh()->status);
+
+        $this->withSession(['marketing_authenticated' => true])
+            ->post(route('marketing.campaigns.resume', $campaign))
+            ->assertRedirect()
+            ->assertSessionHas('marketing_success');
+        $this->assertSame('running', $campaign->fresh()->status);
+
+        $this->withSession(['marketing_authenticated' => true])
+            ->post(route('marketing.campaigns.stop', $campaign))
+            ->assertRedirect()
+            ->assertSessionHas('marketing_success');
+        $this->assertSame('stopped', $campaign->fresh()->status);
+    }
+
     public function test_campaign_content_can_be_saved_as_a_draft_without_delivery_settings(): void
     {
         $campaign = MarketingCampaign::create([

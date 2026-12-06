@@ -129,6 +129,9 @@ Route::middleware('marketing.auth')->group(function () {
     Route::post('marketing/campaigns/content', [MainController::class, 'updateMarketingCampaignContent'])->name('marketing.campaigns.content');
     Route::post('marketing/campaigns/sequence', [MainController::class, 'updateMarketingCampaignSequence'])->name('marketing.campaigns.sequence');
     Route::post('marketing/campaigns/start', [MainController::class, 'startMarketingCampaign'])->name('marketing.campaigns.start');
+    Route::post('marketing/campaigns/{campaign}/pause', [MainController::class, 'pauseMarketingCampaign'])->name('marketing.campaigns.pause');
+    Route::post('marketing/campaigns/{campaign}/resume', [MainController::class, 'resumeMarketingCampaign'])->name('marketing.campaigns.resume');
+    Route::post('marketing/campaigns/{campaign}/stop', [MainController::class, 'stopMarketingCampaign'])->name('marketing.campaigns.stop');
     Route::post('marketing/campaigns/{campaign}/restart', [MainController::class, 'restartMarketingCampaign'])->name('marketing.campaigns.restart');
     Route::delete('marketing/campaigns/{campaign}', [MainController::class, 'deleteMarketingCampaign'])->name('marketing.campaigns.delete');
     Route::get('marketing/campaigns/{campaign}/progress', [MainController::class, 'marketingCampaignProgress'])->name('marketing.campaigns.progress');
