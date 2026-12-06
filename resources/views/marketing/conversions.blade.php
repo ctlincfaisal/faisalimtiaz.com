@@ -25,7 +25,7 @@
         <div class="{{ $card }} p-5"><span class="{{ $muted }}">Emails opened</span><strong class="mt-2 block text-3xl font-semibold text-slate-950 dark:text-white">{{ number_format($conversionVisitors->sum('opened_count')) }}</strong><span class="mt-2 block text-xs text-slate-500 dark:text-slate-400">Recipients with an open</span></div>
     </div>
 
-    <form action="{{ route('marketing') }}" method="GET" class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-950/30">
+    <form action="{{ route('marketing') }}" method="GET" class="rounded-xl border border-slate-200 bg-transparent p-4 dark:border-slate-700 dark:bg-transparent">
         <input type="hidden" name="tab" value="conversions">
         <div class="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-[minmax(220px,1.2fr)_minmax(150px,.8fr)_minmax(150px,.8fr)_minmax(220px,1.2fr)_auto]">
             <div>
