@@ -422,7 +422,7 @@ class MarketingCampaignTest extends TestCase
             ->assertOk()
             ->assertSee('Conversions')
             ->assertSee('visitor@example.com')
-            ->assertSee('Conversion history')
+            ->assertSee('Conversion journey')
             ->assertSee('Email sent')
             ->assertSee('Email opened')
             ->assertSee('Website visited')
