@@ -442,6 +442,22 @@ class MarketingCampaignTest extends TestCase
                 && $visitors->first()['visits_count'] === 1
                 && $visitors->first()['emails_count'] === 1
                 && $visitors->first()['opened_count'] === 1);
+
+        $this->withSession(['marketing_authenticated' => true])
+            ->get(route('marketing', [
+                'tab' => 'conversions',
+                'website_id' => $website->id,
+                'conversion_search' => 'View pricing',
+                'conversion_from' => now()->subDay()->toDateString(),
+                'conversion_to' => now()->addDay()->toDateString(),
+            ]))
+            ->assertOk()
+            ->assertViewHas('conversionVisitors', fn ($visitors) => $visitors->count() === 1);
+
+        $this->withSession(['marketing_authenticated' => true])
+            ->get(route('marketing', ['tab' => 'conversions', 'website_id' => $website->id, 'conversion_search' => 'not-found']))
+            ->assertOk()
+            ->assertViewHas('conversionVisitors', fn ($visitors) => $visitors->isEmpty());
     }
 
     public function test_failed_campaign_email_can_be_retried_from_campaign_details(): void

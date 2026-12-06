@@ -1206,6 +1206,10 @@ class MainController extends Controller
         $contactStatuses = collect();
         $activeClients = collect();
         $conversionVisitors = collect();
+        $conversionSearch = is_string($request->query('conversion_search')) ? trim($request->query('conversion_search')) : '';
+        $conversionFrom = is_string($request->query('conversion_from')) ? trim($request->query('conversion_from')) : '';
+        $conversionTo = is_string($request->query('conversion_to')) ? trim($request->query('conversion_to')) : '';
+        $conversionDateErrors = [];
         $allContacts = collect();
         $allContactCategories = collect();
         $allContactsReady = true;
@@ -1464,7 +1468,23 @@ class MainController extends Controller
             $analyticsAvgSessionSeconds = $summary['duration'];
             }
             if ($activeTab === 'conversions') {
-                $conversionVisitors = $this->marketingConversionVisitors($selectedWebsite);
+                $conversionDateValidator = Validator::make([
+                    'conversion_from' => $conversionFrom,
+                    'conversion_to' => $conversionTo,
+                ], [
+                    'conversion_from' => ['nullable', 'date_format:Y-m-d'],
+                    'conversion_to' => ['nullable', 'date_format:Y-m-d', ...($conversionFrom !== '' ? ['after_or_equal:conversion_from'] : [])],
+                ], [
+                    'conversion_from.date_format' => 'Choose a valid conversion start date.',
+                    'conversion_to.date_format' => 'Choose a valid conversion end date.',
+                    'conversion_to.after_or_equal' => 'The conversion end date must be on or after the start date.',
+                ]);
+
+                if ($conversionDateValidator->fails()) {
+                    $conversionDateErrors = $conversionDateValidator->errors()->all();
+                } else {
+                    $conversionVisitors = $this->marketingConversionVisitors($selectedWebsite, $conversionSearch, $conversionFrom, $conversionTo);
+                }
             }
             if (in_array($activeTab, ['contact-form', 'contact-form-detail'], true)) {
                 $contactFormCount = Contact::query()->count();
@@ -2209,6 +2229,10 @@ class MainController extends Controller
             'selectedWebsite' => $selectedWebsite,
             'selectedWebsiteId' => $selectedWebsiteId,
             'conversionVisitors' => $conversionVisitors,
+            'conversionSearch' => $conversionSearch,
+            'conversionFrom' => $conversionFrom,
+            'conversionTo' => $conversionTo,
+            'conversionDateErrors' => $conversionDateErrors,
             'settingsTab' => $settingsTab,
             'emailSettingsTab' => $emailSettingsTab,
             'mailServices' => $mailServices,
@@ -2498,7 +2522,7 @@ class MainController extends Controller
         return $query->distinct()->count('session_id');
     }
 
-    private function marketingConversionVisitors(?ConnectedWebsite $selectedWebsite): Collection
+    private function marketingConversionVisitors(?ConnectedWebsite $selectedWebsite, string $search = '', string $from = '', string $to = ''): Collection
     {
         $visits = WebsiteVisit::query()
             ->when($selectedWebsite, fn ($query) => $query->where('connected_website_id', $selectedWebsite->id))
@@ -2513,6 +2537,8 @@ class MainController extends Controller
                     });
             })
             ->whereNotNull('session_id')
+            ->when($from !== '', fn ($query) => $query->where('visited_at', '>=', $from.' 00:00:00'))
+            ->when($to !== '', fn ($query) => $query->where('visited_at', '<', Carbon::createFromFormat('!Y-m-d', $to)->addDay()->format('Y-m-d').' 00:00:00'))
             ->whereRaw('LOWER(url) LIKE ?', ['%utm_source=email%'])
             ->whereRaw('LOWER(url) LIKE ?', ['%utm_id=%'])
             ->latest('visited_at')
@@ -2630,7 +2656,7 @@ class MainController extends Controller
             $people[$personKey]['last_visited_timestamp'] = max($people[$personKey]['last_visited_timestamp'], $visitedTimestamp);
         }
 
-        return collect($people)->map(function (array $person) {
+        $results = collect($people)->map(function (array $person) {
             $history = [];
 
             foreach ($person['email_events'] as $emailEvent) {
@@ -2678,6 +2704,23 @@ class MainController extends Controller
                 'history' => array_values($history),
             ];
         })->sortByDesc('last_visited_timestamp')->values();
+
+        $search = strtolower(trim($search));
+        if ($search !== '') {
+            $results = $results->filter(function (array $person) use ($search): bool {
+                $historyText = collect($person['history'])->map(function (array $event): string {
+                    return implode(' ', [
+                        $event['label'] ?? '',
+                        $event['detail'] ?? '',
+                        collect($event['interactions'] ?? [])->pluck('label')->implode(' '),
+                    ]);
+                })->implode(' ');
+
+                return str_contains(strtolower($person['email'].' '.$historyText), $search);
+            })->values();
+        }
+
+        return $results;
     }
 
     private function campaignWebsiteConversions(MarketingCampaign $campaign, ?ConnectedWebsite $selectedWebsite): int

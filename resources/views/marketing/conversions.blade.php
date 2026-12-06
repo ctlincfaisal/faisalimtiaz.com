@@ -2,17 +2,20 @@
     $conversionVisitors = $conversionVisitors ?? collect();
     $selectedWebsite = $selectedWebsite ?? null;
     $connectedWebsites = $connectedWebsites ?? collect();
+    $conversionSearch = $conversionSearch ?? '';
+    $conversionFrom = $conversionFrom ?? '';
+    $conversionTo = $conversionTo ?? '';
+    $conversionDateErrors = $conversionDateErrors ?? [];
     $conversionHistory = $conversionVisitors->keyBy('key');
 @endphp
 
 <div class="flex flex-col gap-6">
-    <div class="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+    <div>
         <div>
             <div class="mb-2 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400"><span>Clients</span><span>/</span><span class="font-medium text-violet-500">Conversions</span></div>
             <h1 class="text-4xl font-semibold tracking-tight text-slate-950 dark:text-white">Conversions</h1>
             <p class="mt-2 text-slate-500 dark:text-slate-400">See people who arrived from your email links and follow their complete outreach history.</p>
         </div>
-        @include('marketing.website-selector', ['selectorTab' => 'conversions'])
     </div>
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -21,6 +24,48 @@
         <div class="{{ $card }} p-5"><span class="{{ $muted }}">Emails sent</span><strong class="mt-2 block text-3xl font-semibold text-slate-950 dark:text-white">{{ number_format($conversionVisitors->sum('emails_count')) }}</strong><span class="mt-2 block text-xs text-slate-500 dark:text-slate-400">Tracked messages</span></div>
         <div class="{{ $card }} p-5"><span class="{{ $muted }}">Emails opened</span><strong class="mt-2 block text-3xl font-semibold text-slate-950 dark:text-white">{{ number_format($conversionVisitors->sum('opened_count')) }}</strong><span class="mt-2 block text-xs text-slate-500 dark:text-slate-400">Recipients with an open</span></div>
     </div>
+
+    <form action="{{ route('marketing') }}" method="GET" class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-950/30">
+        <input type="hidden" name="tab" value="conversions">
+        <div class="grid items-end gap-4 md:grid-cols-2 xl:grid-cols-[minmax(220px,1.2fr)_minmax(150px,.8fr)_minmax(150px,.8fr)_minmax(220px,1.2fr)_auto]">
+            <div>
+                <label for="conversionWebsite" class="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Website</label>
+                <select id="conversionWebsite" name="website_id" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100" @disabled($connectedWebsites->isEmpty())>
+                    @if ($connectedWebsites->isEmpty())
+                        <option value="">No websites connected yet</option>
+                    @else
+                        <option value="all" @selected(request()->query('website_id') === 'all')>All connected websites</option>
+                        @foreach ($connectedWebsites as $website)
+                            <option value="{{ $website->id }}" @selected($selectedWebsite?->id === $website->id)>{{ $website->name }} · {{ $website->domain }}</option>
+                        @endforeach
+                    @endif
+                </select>
+            </div>
+            <div>
+                <label for="conversionFrom" class="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">From date</label>
+                <input id="conversionFrom" name="conversion_from" type="date" value="{{ $conversionFrom }}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            </div>
+            <div>
+                <label for="conversionTo" class="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">To date</label>
+                <input id="conversionTo" name="conversion_to" type="date" value="{{ $conversionTo }}" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            </div>
+            <div>
+                <label for="conversionSearch" class="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Search keywords</label>
+                <input id="conversionSearch" name="conversion_search" type="search" value="{{ $conversionSearch }}" placeholder="Email, campaign, page or interaction" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            </div>
+            <div class="flex items-center gap-3">
+                <button type="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"><i class="bi bi-search"></i> Search</button>
+                @if ($conversionSearch !== '' || $conversionFrom !== '' || $conversionTo !== '' || request()->has('website_id'))
+                    <a href="{{ route('marketing', ['tab' => 'conversions']) }}" class="whitespace-nowrap text-sm font-medium text-slate-500 hover:text-emerald-700 dark:text-slate-400 dark:hover:text-emerald-300">Clear</a>
+                @endif
+            </div>
+        </div>
+        @if ($conversionDateErrors)
+            <div class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200" role="alert">
+                @foreach ($conversionDateErrors as $message)<p>{{ $message }}</p>@endforeach
+            </div>
+        @endif
+    </form>
 
     <section class="{{ $card }} overflow-hidden">
         <div class="flex flex-col gap-2 border-b border-slate-200 px-6 py-5 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
