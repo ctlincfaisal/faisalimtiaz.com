@@ -1298,6 +1298,7 @@
                         'dashboardEstimatedOpens' => $dashboardEstimatedOpens,
                         'dashboardReplies' => $dashboardReplies,
                         'dashboardLeadConversionRate' => $dashboardLeadConversionRate,
+                        'dashboardEmailConversions' => $dashboardEmailConversions,
                         'dashboardLeadTotal' => $dashboardLeadTotal,
                         'dashboardPeriod' => $dashboardPeriod,
                         'dashboardPeriodLabel' => $dashboardPeriodLabel,

@@ -1,5 +1,8 @@
 <form action="{{ route('marketing') }}" method="GET" class="flex flex-wrap items-end gap-3">
     <input type="hidden" name="tab" value="{{ $selectorTab ?? $activeTab }}">
+    @if (! empty($campaignId))
+        <input type="hidden" name="campaign_id" value="{{ $campaignId }}">
+    @endif
     @if (($selectorTab ?? null) === 'performance')
         <input type="hidden" name="performance_from" value="{{ $performanceFrom }}">
         <input type="hidden" name="performance_to" value="{{ $performanceTo }}">

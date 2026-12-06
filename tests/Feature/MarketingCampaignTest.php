@@ -12,8 +12,11 @@ use App\Models\MarketingEmailOpen;
 use App\Models\MarketingLead;
 use App\Models\MarketingMailService;
 use App\Models\MarketingSignature;
+use App\Models\ConnectedWebsite;
+use App\Models\WebsiteVisit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class MarketingCampaignTest extends TestCase
@@ -287,17 +290,68 @@ class MarketingCampaignTest extends TestCase
             'last_opened_at' => now(),
             'open_count' => 1,
         ]);
+        $website = ConnectedWebsite::create([
+            'name' => 'Selected website',
+            'domain' => 'example.test',
+            'tracking_key' => Str::random(48),
+            'is_active' => true,
+        ]);
+        WebsiteVisit::create([
+            'connected_website_id' => $website->id,
+            'session_id' => 'campaign-visitor-1',
+            'url' => 'https://example.test/?utm_source=email&utm_medium=email&utm_campaign=running-outreach&utm_id=campaign-open-1',
+            'path' => '/',
+            'visited_at' => now(),
+            'last_seen_at' => now(),
+        ]);
 
         $this->withSession(['marketing_authenticated' => true])
             ->get(route('marketing', ['tab' => 'campaigns-detail', 'campaign_id' => $campaign->id]))
             ->assertOk()
             ->assertSee('All delivery records')
             ->assertSee('opened@example.com')
+            ->assertSee('Conversion')
             ->assertSee('50.0%')
             ->assertViewHas('campaignStats', fn ($stats) => $stats['opened'] === 1
                 && $stats['sent'] === 2
                 && $stats['remaining'] === 1
-                && $stats['open_rate'] === 50.0);
+                && $stats['open_rate'] === 50.0
+                && $stats['conversions'] === 1);
+
+        $this->get(route('marketing', ['tab' => 'campaigns-list']))
+            ->assertOk()
+            ->assertSee('Conversions')
+            ->assertViewHas('campaignListStats', fn ($stats) => $stats['conversions'] === 1);
+    }
+
+    public function test_campaign_progress_includes_newly_sent_delivery_rows(): void
+    {
+        $campaign = MarketingCampaign::create([
+            'name' => 'Realtime outreach',
+            'status' => 'queued',
+            'audience_type' => 'manual',
+            'recipient_count' => 1,
+            'sequence_count' => 1,
+            'sent_count' => 1,
+            'pending_emails' => 0,
+        ]);
+        MarketingEmail::create([
+            'marketing_campaign_id' => $campaign->id,
+            'recipients' => ['new@example.com'],
+            'recipient_count' => 1,
+            'subject' => 'Realtime delivery',
+            'body' => 'Hello',
+            'delivery_status' => 'delivered',
+            'sent_count' => 1,
+            'sent_at' => now(),
+        ]);
+
+        $this->withSession(['marketing_authenticated' => true])
+            ->getJson(route('marketing.campaigns.progress', $campaign->id))
+            ->assertOk()
+            ->assertJsonPath('records', 1)
+            ->assertJsonPath('records_detail.0.recipient', 'new@example.com')
+            ->assertJsonPath('records_detail.0.subject', 'Realtime delivery');
     }
 
     public function test_failed_campaign_email_can_be_retried_from_campaign_details(): void

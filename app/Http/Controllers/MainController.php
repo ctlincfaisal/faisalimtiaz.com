@@ -1251,7 +1251,7 @@ class MainController extends Controller
             ? $request->query('lead_source_tab')
             : 'import';
         $campaigns = collect();
-        $campaignListStats = ['campaigns' => 0, 'sent' => 0, 'opened' => 0];
+        $campaignListStats = ['campaigns' => 0, 'sent' => 0, 'opened' => 0, 'conversions' => 0];
         $selectedCampaign = null;
         $selectedLeadEmails = collect();
         $campaignEmailRecords = collect();
@@ -1261,7 +1261,7 @@ class MainController extends Controller
         $campaignRecordStatus = in_array($request->query('campaign_record_status'), ['all', 'failed'], true)
             ? $request->query('campaign_record_status')
             : 'all';
-        $campaignStats = ['opened' => 0, 'sent' => 0, 'remaining' => 0, 'open_rate' => 0, 'records' => 0];
+        $campaignStats = ['opened' => 0, 'sent' => 0, 'remaining' => 0, 'open_rate' => 0, 'records' => 0, 'conversions' => 0];
         $campaignLeadSegments = collect();
         $campaignLeadTotal = 0;
         $campaignStep = max(1, min(4, (int) $request->query('campaign_step', 1)));
@@ -1296,6 +1296,7 @@ class MainController extends Controller
         $dashboardEstimatedOpens = 0;
         $dashboardReplies = 0;
         $dashboardLeadConversionRate = 0;
+        $dashboardEmailConversions = 0;
         $dashboardLeadTotal = 0;
         $aiChatbot = null;
         $aiChatbotReady = true;
@@ -1339,7 +1340,7 @@ class MainController extends Controller
             Schema::hasColumn('marketing_templates', 'subject_options') || throw new \RuntimeException('Marketing template subject options column is missing.');
             WebsiteVisit::query()->limit(1)->exists();
             WebsiteClick::query()->limit(1)->exists();
-            if (in_array($activeTab, ['analytics', 'performance', 'settings'], true)) {
+            if (in_array($activeTab, ['analytics', 'performance', 'settings', 'campaigns-list', 'campaigns-detail'], true)) {
             $connectedWebsites = ConnectedWebsite::query()->latest()->get();
             if ($activeTab === 'settings' && $connectedWebsites->isNotEmpty()) {
                 $connectedWebsiteLiveIds = WebsiteVisit::query()
@@ -1875,6 +1876,7 @@ class MainController extends Controller
                         'sent' => (int) MarketingEmail::query()->whereNotNull('marketing_campaign_id')->sum('sent_count'),
                         'opened' => MarketingEmailOpen::query()->whereNotNull('opened_at')
                             ->whereIn('marketing_email_id', MarketingEmail::query()->whereNotNull('marketing_campaign_id')->select('id'))->count(),
+                        'conversions' => $this->emailWebsiteConversions($selectedWebsite),
                     ];
                 } elseif ($activeTab === 'campaigns-create') {
                     $campaigns = MarketingCampaign::query()->latest()->take(20)->get();
@@ -1933,6 +1935,7 @@ class MainController extends Controller
                         'open_rate' => $selectedCampaign->sent_count > 0
                             ? round(($openedRecipients->count() / $selectedCampaign->sent_count) * 100, 1)
                             : 0,
+                        'conversions' => $this->campaignWebsiteConversions($selectedCampaign, $selectedWebsite),
                         'records' => $campaignRecordTotal,
                         'first_failure' => MarketingEmail::query()
                             ->where('marketing_campaign_id', $selectedCampaign->id)
@@ -2455,6 +2458,47 @@ class MainController extends Controller
             : ConnectedWebsite::query()->where('domain', $host)->where('is_active', true)->first();
     }
 
+    private function selectedMarketingWebsite(Request $request): ?ConnectedWebsite
+    {
+        if ($request->has('website_id')) {
+            $websiteId = $request->integer('website_id');
+
+            return $websiteId > 0
+                ? ConnectedWebsite::query()->whereKey($websiteId)->first()
+                : null;
+        }
+
+        return ConnectedWebsite::query()->where('is_active', true)->first();
+    }
+
+    private function emailWebsiteConversions(?ConnectedWebsite $selectedWebsite, ?string $campaignSlug = null): int
+    {
+        $query = WebsiteVisit::query()
+            ->when($selectedWebsite, fn ($query) => $query->where('connected_website_id', $selectedWebsite->id))
+            ->where(function ($query) {
+                $query->whereNull('city')
+                    ->orWhereNull('region')
+                    ->orWhereNull('country')
+                    ->orWhere(function ($query) {
+                        $query->where('city', '<>', 'Mountain View')
+                            ->orWhere('region', '<>', 'California')
+                            ->orWhere('country', '<>', 'United States');
+                    });
+            })
+            ->whereRaw('LOWER(url) LIKE ?', ['%utm_source=email%'])
+            ->when($campaignSlug, fn ($query) => $query->whereRaw('LOWER(url) LIKE ?', ['%utm_campaign='.strtolower($campaignSlug).'%']))
+            ->whereNotNull('session_id');
+
+        return $query->distinct()->count('session_id');
+    }
+
+    private function campaignWebsiteConversions(MarketingCampaign $campaign, ?ConnectedWebsite $selectedWebsite): int
+    {
+        $campaignSlug = Str::slug((string) $campaign->name) ?: 'direct-email';
+
+        return $this->emailWebsiteConversions($selectedWebsite, $campaignSlug);
+    }
+
     private function websiteAnalyticsHost(?string $url): ?string
     {
         $host = parse_url((string) $url, PHP_URL_HOST);
@@ -2886,9 +2930,12 @@ class MainController extends Controller
     {
         $selectedCampaign = MarketingCampaign::query()->findOrFail($campaign);
         $campaignEmailRecords = MarketingEmail::query()
-            ->select(['id', 'marketing_campaign_id', 'delivery_status', 'delivery_error', 'sent_at', 'created_at'])
+            ->select(['id', 'marketing_campaign_id', 'marketing_campaign_step_id', 'recipients', 'subject', 'delivery_status', 'delivery_error', 'sent_at', 'created_at'])
+            ->with(['campaignStep:id,step_order'])
             ->withCount(['opens as opened_count' => fn ($query) => $query->whereNotNull('opened_at')])
             ->where('marketing_campaign_id', $selectedCampaign->id)
+            ->latest('created_at')
+            ->latest('id')
             ->get();
         $openedRecipients = MarketingEmailOpen::query()
             ->whereNotNull('opened_at')
@@ -2911,6 +2958,7 @@ class MainController extends Controller
         $expectedRecords = (int) $selectedCampaign->recipient_count * (int) $selectedCampaign->sequence_count;
         $progressTotal = max(1, $sent + $failed + $remaining, $selectedCampaign->status === 'queued' ? $expectedRecords : 0);
         $processed = $sent + $failed;
+        $conversions = $this->campaignWebsiteConversions($selectedCampaign, $this->selectedMarketingWebsite(request()));
 
         return response()->json([
             'status' => $selectedCampaign->status,
@@ -2922,12 +2970,16 @@ class MainController extends Controller
             'records' => $campaignEmailRecords->count(),
             'progress' => min(100, (int) round(($processed / $progressTotal) * 100)),
             'open_rate' => $sent > 0 ? round(($openedRecipients->count() / $sent) * 100, 1) : 0,
+            'conversions' => $conversions,
             'first_failure' => $campaignEmailRecords
                 ->first(fn ($email) => $email->delivery_status === 'failed' && filled($email->delivery_error))
                 ?->delivery_error,
             'records_detail' => $campaignEmailRecords->map(function ($email) use ($firstOpenedAtByEmail) {
                 return [
                     'id' => $email->id,
+                    'recipient' => collect($email->recipients ?: [])->first() ?: 'Unknown recipient',
+                    'step' => $email->campaignStep?->step_order,
+                    'subject' => (string) $email->subject,
                     'delivery_status' => $email->delivery_status ?: 'pending',
                     'sent_at' => optional($email->sent_at)->format('M d, Y h:i A') ?: 'Pending',
                     'opened_at' => $firstOpenedAtByEmail->get($email->id)

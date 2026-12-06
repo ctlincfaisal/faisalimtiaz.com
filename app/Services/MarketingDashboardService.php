@@ -9,6 +9,7 @@ use App\Models\MarketingLead;
 use App\Models\WebsiteClick;
 use App\Models\WebsiteVisit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
 class MarketingDashboardService
 {
@@ -67,6 +68,7 @@ class MarketingDashboardService
             'dashboardLeadTotal' => $leadTotal,
             'dashboardReplies' => $replies,
             'dashboardLeadConversionRate' => $leadTotal ? round($replies / $leadTotal * 100, 1) : 0,
+            'dashboardEmailConversions' => $this->emailConversionCount($website, $start),
             'dashboardLeadCategories' => $categories->map(fn ($category) => [
                 'name' => $category->category,
                 'total' => (int) $category->total,
@@ -97,5 +99,30 @@ class MarketingDashboardService
             'dashboardTopPages' => (clone $visits)->selectRaw('path, COUNT(*) as visits_count')
                 ->groupBy('path')->orderByDesc('visits_count')->limit(4)->get(),
         ];
+    }
+
+    private function emailConversionCount(?ConnectedWebsite $website, $start): int
+    {
+        if (! Schema::hasColumn('website_visits', 'url')) {
+            return 0;
+        }
+
+        return WebsiteVisit::query()
+            ->when($website, fn ($query) => $query->where('connected_website_id', $website->id))
+            ->where('visited_at', '>=', $start)
+            ->where(function ($query) {
+                $query->whereNull('city')
+                    ->orWhereNull('region')
+                    ->orWhereNull('country')
+                    ->orWhere(function ($query) {
+                        $query->where('city', '<>', 'Mountain View')
+                            ->orWhere('region', '<>', 'California')
+                            ->orWhere('country', '<>', 'United States');
+                    });
+            })
+            ->whereRaw('LOWER(url) LIKE ?', ['%utm_source=email%'])
+            ->whereNotNull('session_id')
+            ->distinct()
+            ->count('session_id');
     }
 }

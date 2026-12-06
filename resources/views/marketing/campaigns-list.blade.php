@@ -9,7 +9,7 @@
     $campaignDateTo = $campaignDateTo ?? '';
     $campaignSort = $campaignSort ?? 'newest';
     $campaignPerPage = $campaignPerPage ?? '25';
-    $campaignListStats = $campaignListStats ?? ['campaigns' => 0, 'sent' => 0, 'opened' => 0];
+    $campaignListStats = $campaignListStats ?? ['campaigns' => 0, 'sent' => 0, 'opened' => 0, 'conversions' => 0];
     $audienceLabels = ['all_leads' => 'All leads', 'segment' => 'Lead category', 'manual' => 'Email list'];
     $statusLabels = ['draft' => 'Draft', 'queued' => 'Queued', 'running' => 'Running', 'completed' => 'Completed', 'failed' => 'Failed'];
     $hasPagination = method_exists($campaigns, 'total');
@@ -19,6 +19,9 @@
     <div class="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
         <div><div class="mb-2 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400"><span>Campaigns</span><span>/</span><span class="font-medium text-violet-500">All campaigns</span></div><h1 class="text-4xl font-semibold tracking-tight text-slate-950 dark:text-white">All Campaigns</h1><p class="mt-2 text-slate-500 dark:text-slate-400">Search, filter, and monitor every campaign in this workspace.</p></div>
         <div class="flex items-center gap-2">
+            @if ($connectedWebsites->isNotEmpty())
+                @include('marketing.website-selector', ['selectorTab' => 'campaigns-list'])
+            @endif
             <button type="button" data-campaign-filters-toggle aria-expanded="false" aria-controls="campaignFilters" class="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-700 transition hover:bg-emerald-50 hover:text-emerald-700 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300"><i class="bi bi-funnel"></i><span class="hidden sm:inline">Filters</span></button>
             <a href="{{ route('marketing', ['tab' => 'campaigns-create']) }}" class="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white shadow-lg shadow-violet-600/20 transition hover:bg-violet-500"><i class="bi bi-plus"></i> Create Campaign</a>
         </div>
@@ -28,7 +31,7 @@
         <div class="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200" role="alert">Campaign storage is not ready yet. Run <code>php artisan migrate</code> on the server to enable it.</div>
     @endif
 
-    <div class="grid gap-3 md:grid-cols-3">
+    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <div class="{{ $card }} flex items-center justify-between gap-4 p-4">
             <div><span class="{{ $muted }}">Campaigns created</span><strong class="mt-1 block text-2xl font-semibold text-slate-950 dark:text-white">{{ number_format($campaignListStats['campaigns'] ?? 0) }}</strong><span class="mt-1 block text-xs text-slate-500 dark:text-slate-400">Total in this workspace</span></div>
             <span class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><i class="bi bi-megaphone"></i></span>
@@ -40,6 +43,10 @@
         <div class="{{ $card }} flex items-center justify-between gap-4 p-4">
             <div><span class="{{ $muted }}">Emails opened</span><strong class="mt-1 block text-2xl font-semibold text-slate-950 dark:text-white">{{ number_format($campaignListStats['opened'] ?? 0) }}</strong><span class="mt-1 block text-xs text-slate-500 dark:text-slate-400">Tracked opens</span></div>
             <span class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><i class="bi bi-envelope-open"></i></span>
+        </div>
+        <div class="{{ $card }} flex items-center justify-between gap-4 p-4">
+            <div><span class="{{ $muted }}">Conversions</span><strong class="mt-1 block text-2xl font-semibold text-emerald-700 dark:text-emerald-300">{{ number_format($campaignListStats['conversions'] ?? 0) }}</strong><span class="mt-1 block text-xs text-slate-500 dark:text-slate-400">Visitors from {{ $selectedWebsite?->domain ?: 'email' }}</span></div>
+            <span class="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300"><i class="bi bi-box-arrow-in-right"></i></span>
         </div>
     </div>
 

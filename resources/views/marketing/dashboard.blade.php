@@ -8,6 +8,7 @@
     $dashboardEstimatedOpens = (int) ($dashboardEstimatedOpens ?? 0);
     $dashboardReplies = (int) ($dashboardReplies ?? 0);
     $dashboardLeadConversionRate = (float) ($dashboardLeadConversionRate ?? 0);
+    $dashboardEmailConversions = (int) ($dashboardEmailConversions ?? 0);
     $dashboardLeadTotal = (int) ($dashboardLeadTotal ?? 0);
     $activeVisitorsCount = (int) ($activeVisitorsCount ?? 0);
     $dashboardPeriod = (int) ($dashboardPeriod ?? 30);
@@ -93,12 +94,13 @@
 
     <section class="dashboard-outreach-overview">
         <div class="mb-3 flex items-center justify-between gap-3"><h2 class="text-xl font-semibold text-slate-950 dark:text-white">Outreach overview</h2><a href="{{ route('marketing', ['tab' => 'campaigns-list']) }}" class="text-sm font-medium text-emerald-700 hover:underline">View campaigns</a></div>
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             @foreach ([
                 ['label' => 'Emails sent', 'value' => number_format($dashboardEmailsSent), 'change' => $sentChange, 'comparison' => 'vs previous 7 days', 'icon' => 'bi-envelope', 'positive' => $sentChange >= 0],
                 ['label' => 'Estimated opens', 'value' => number_format($dashboardEstimatedOpens), 'change' => $openChange, 'comparison' => $emailOpenRate.'% open rate', 'icon' => 'bi-eye', 'positive' => $openChange >= 0],
                 ['label' => 'Replies', 'value' => number_format($dashboardReplies), 'change' => $dashboardReplies > 0 ? 'Active' : 'No replies', 'comparison' => 'from imported leads', 'icon' => 'bi-reply', 'positive' => $dashboardReplies > 0],
                 ['label' => 'Lead conversion rate', 'value' => $dashboardLeadConversionRate.'%', 'change' => $dashboardLeadTotal.' leads', 'comparison' => 'replied leads', 'icon' => 'bi-funnel', 'positive' => $dashboardLeadConversionRate > 0],
+                ['label' => 'Email conversions', 'value' => number_format($dashboardEmailConversions), 'change' => 'From email', 'comparison' => $selectedWebsite?->domain ?: 'All connected websites', 'icon' => 'bi-box-arrow-in-right', 'positive' => $dashboardEmailConversions > 0],
             ] as $stat)
                 <article class="{{ $card }} overflow-hidden p-4">
                     <div class="flex items-start justify-between gap-3"><span class="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-lg text-emerald-600"><i class="bi {{ $stat['icon'] }}"></i></span><span class="rounded-md {{ $stat['positive'] ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' }} px-2 py-1 text-xs font-semibold">{{ is_numeric($stat['change']) ? ($stat['change'] >= 0 ? '↗ +'.$stat['change'].'%' : '↘ '.$stat['change'].'%') : $stat['change'] }}</span></div>
