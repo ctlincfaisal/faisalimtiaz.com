@@ -12,6 +12,7 @@ use App\Models\MarketingEmailOpen;
 use App\Models\MarketingLead;
 use App\Models\MarketingMailService;
 use App\Models\MarketingSignature;
+use App\Models\MarketingTemplate;
 use App\Models\ConnectedWebsite;
 use App\Models\WebsiteClick;
 use App\Models\WebsiteVisit;
@@ -106,6 +107,48 @@ class MarketingCampaignTest extends TestCase
         $this->assertSame('queued', $campaign->status);
         $this->assertSame(2, $campaign->sequence_count);
         Queue::assertPushed(StartMarketingCampaignJob::class, 1);
+    }
+
+    public function test_sequence_followup_can_store_a_saved_template(): void
+    {
+        $this->withSession(['marketing_authenticated' => true]);
+
+        $campaign = MarketingCampaign::create([
+            'name' => 'Template sequence',
+            'status' => 'draft',
+            'audience_type' => 'all_leads',
+        ]);
+        MarketingCampaignStep::create([
+            'marketing_campaign_id' => $campaign->id,
+            'step_order' => 1,
+            'subject' => 'First email',
+            'body' => 'First body',
+        ]);
+        $template = MarketingTemplate::create([
+            'name' => 'Follow-up template',
+            'subject' => 'Checking in, {{first_name}}',
+            'subject_options' => ['Checking in, {{first_name}}'],
+            'content' => '<p>Just checking in.</p>',
+            'content_format' => 'html',
+            'attachment_path' => 'marketing-template-attachments/follow-up.pdf',
+            'attachment_name' => 'follow-up.pdf',
+        ]);
+
+        $this->post(route('marketing.campaigns.sequence'), [
+            'campaign_id' => $campaign->id,
+            'sequence' => [
+                ['wait_days' => 0, 'subject' => 'First email', 'content' => 'First body'],
+                ['wait_days' => 3, 'template_id' => $template->id, 'subject' => 'Checking in, {{first_name}}', 'content' => '<p>Just checking in.</p>'],
+            ],
+        ])->assertRedirect(route('marketing', ['tab' => 'campaigns', 'campaign_id' => $campaign->id, 'campaign_step' => 4]));
+
+        $savedStep = MarketingCampaignStep::query()
+            ->where('marketing_campaign_id', $campaign->id)
+            ->where('step_order', 2)
+            ->firstOrFail();
+        $this->assertSame($template->id, $savedStep->marketing_template_id);
+        $this->assertSame($template->attachment_path, $savedStep->attachment_path);
+        $this->assertSame($template->attachment_name, $savedStep->attachment_name);
     }
 
     public function test_campaign_can_be_paused_resumed_and_stopped(): void

@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use App\Support\MarketingHtml;
 use App\Support\MarketingTracking;
+use App\Support\MarketingTemplateVariables;
 use App\Services\CampaignDailySendLimit;
 
 class SendMarketingEmailJob implements ShouldQueue
@@ -64,12 +65,29 @@ class SendMarketingEmailJob implements ShouldQueue
         try {
             $unsubscribeUrl = route('marketing.unsubscribe', ['email' => $this->recipient]);
             $isHtml = $email->content_format === 'html';
-            $plainBody = MarketingHtml::plainText((string) $email->body, $isHtml);
+            $subject = (string) $email->subject;
+            $body = (string) $email->body;
+
+            if (! $email->marketing_campaign_id) {
+                $subject = MarketingTemplateVariables::replace(
+                    $subject,
+                    $email->marketing_account_id,
+                    $this->recipient,
+                );
+                $body = MarketingTemplateVariables::replace(
+                    $body,
+                    $email->marketing_account_id,
+                    $this->recipient,
+                    $isHtml,
+                );
+            }
+
+            $plainBody = MarketingHtml::plainText($body, $isHtml);
             $campaignName = $email->campaign?->name ?: 'direct-email';
             if (! $isHtml) {
                 $plainBody = MarketingTracking::decoratePlainTextLinks($plainBody, $campaignName, $this->trackingId);
             }
-            $trackedContent = MarketingTracking::decorateEmailLinks((string) $email->body, $campaignName, $this->trackingId);
+            $trackedContent = MarketingTracking::decorateEmailLinks($body, $campaignName, $this->trackingId);
             $contentHtml = MarketingHtml::render($trackedContent, $isHtml);
             $trackingUrl = MarketingTracking::url('marketing.open', ['trackingId' => $this->trackingId]);
             $mailer = $email->mailService
@@ -86,9 +104,9 @@ class SendMarketingEmailJob implements ShouldQueue
                 ])
                 : null;
 
-            $send = function ($message) use ($email, $unsubscribeUrl, $plainBody, $contentHtml, $trackingUrl) {
+            $send = function ($message) use ($email, $subject, $unsubscribeUrl, $plainBody, $contentHtml, $trackingUrl) {
                 $message->to($this->recipient)
-                    ->subject($email->subject)
+                    ->subject($subject)
                     ->text($plainBody);
 
                 if ($email->mailService) {

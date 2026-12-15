@@ -81,6 +81,11 @@
                             <p class="mt-2 text-xs text-slate-600 dark:text-slate-400">No saved templates yet. Create one to reuse it in this campaign.</p>
                         @endif
                     </div>
+                    <div id="campaignSubjectChoiceWrap" class="{{ $selectedTemplateId ? '' : 'hidden' }}">
+                        <label class="{{ $label }}" for="campaignSubjectChoice">Saved subject <span class="text-slate-400">(optional)</span></label>
+                        <select id="campaignSubjectChoice" class="{{ $input }}"></select>
+                        <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Choose a saved subject or write your own below.</p>
+                    </div>
                     <div>
                         <label class="{{ $label }}" for="campaignSubject">Subject <span class="text-red-500">*</span></label>
                         <input id="campaignSubject" name="subject" type="text" class="{{ $input }}" value="{{ $subject }}" placeholder="Collect every wedding memory" required>
@@ -137,14 +142,31 @@
                 @foreach ($campaignSteps as $index => $sequenceStep)
                     <div class="relative rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950" data-sequence-card>
                         <div class="flex items-center gap-3"><span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-violet-600 text-sm font-semibold text-white">{{ $index + 1 }}</span><div><strong class="text-sm text-slate-900 dark:text-white">{{ $index === 0 ? 'Email 1' : 'Follow-up '.$index }}</strong><p class="text-xs text-slate-500 dark:text-slate-400">{{ $index === 0 ? 'First outreach email' : 'Sent after the wait period' }}</p></div></div>
+                        @if ($index > 0)
+                            <div class="mt-4">
+                                <label class="{{ $label }} text-xs" for="sequenceTemplate{{ $index }}">Saved template</label>
+                                <select id="sequenceTemplate{{ $index }}" data-sequence-template name="sequence[{{ $index }}][template_id]" class="{{ $input }}">
+                                    <option value="">Write a custom follow-up</option>
+                                    @foreach ($templates as $template)
+                                        <option value="{{ $template->id }}" @selected($sequenceStep->marketing_template_id == $template->id)>{{ $template->name }}</option>
+                                    @endforeach
+                                </select>
+                                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Selecting a template fills the subject and body. You can edit them afterward.</p>
+                            </div>
+                            <div class="mt-3 hidden" data-sequence-subject-choice-wrap>
+                                <label class="{{ $label }} text-xs" for="sequenceSubjectChoice{{ $index }}">Saved subject <span class="text-slate-400">(optional)</span></label>
+                                <select id="sequenceSubjectChoice{{ $index }}" data-sequence-subject-choice class="{{ $input }}"></select>
+                                <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Choose a saved subject or write your own below.</p>
+                            </div>
+                        @endif
                         <div class="mt-4 grid gap-3 {{ $index === 0 ? 'md:grid-cols-1' : 'md:grid-cols-[150px_minmax(0,1fr)]' }}">@if ($index > 0)<div><label class="{{ $label }} text-xs" for="sequenceWait{{ $index }}">Wait days</label><input id="sequenceWait{{ $index }}" name="sequence[{{ $index }}][wait_days]" type="number" min="0" max="365" class="{{ $input }}" value="{{ $sequenceStep->wait_days }}"></div>@else<input type="hidden" name="sequence[0][wait_days]" value="0">@endif<div><label class="{{ $label }} text-xs" for="sequenceSubject{{ $index }}">Subject</label><input id="sequenceSubject{{ $index }}" data-sequence-subject name="sequence[{{ $index }}][subject]" type="text" class="{{ $input }}" value="{{ $sequenceStep->subject }}" required></div></div>
                         <div class="mt-4">
                             <div><span class="{{ $label }} text-xs">Email body</span>@include('marketing.rich-editor', ['editorId' => 'sequenceEditor'.$index, 'inputId' => 'sequenceContent'.$index, 'inputName' => 'sequence['.$index.'][content]', 'initialContent' => $sequenceStep->body, 'hasError' => $errors->has('sequence.'.$index.'.content'), 'showHint' => false])</div>
                         </div>
-                        <input type="hidden" name="sequence[{{ $index }}][template_id]" value="{{ $sequenceStep->marketing_template_id }}"><input type="hidden" name="sequence[{{ $index }}][marketing_mail_service_id]" value="{{ $sequenceStep->marketing_mail_service_id }}"><input type="hidden" name="sequence[{{ $index }}][marketing_signature_id]" value="{{ $sequenceStep->marketing_signature_id }}">@if ($index > 0)<button type="button" data-remove-sequence class="mt-3 text-xs font-semibold text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400">Remove this step</button>@endif
+                        @if ($index === 0)<input type="hidden" name="sequence[0][template_id]" value="{{ $sequenceStep->marketing_template_id }}">@endif<input type="hidden" name="sequence[{{ $index }}][marketing_mail_service_id]" value="{{ $sequenceStep->marketing_mail_service_id }}"><input type="hidden" name="sequence[{{ $index }}][marketing_signature_id]" value="{{ $sequenceStep->marketing_signature_id }}">@if ($index > 0)<button type="button" data-remove-sequence class="mt-3 text-xs font-semibold text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400">Remove this step</button>@endif
                     </div>
                 @endforeach
-            </div><template id="campaignSequenceStepTemplate"><div class="relative rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950" data-sequence-card><div class="flex items-center gap-3"><span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-violet-600 text-sm font-semibold text-white">__INDEX_NUMBER__</span><div><strong class="text-sm text-slate-900 dark:text-white">Follow-up __INDEX__</strong><p class="text-xs text-slate-500 dark:text-slate-400">Sent after the wait period</p></div></div><div class="mt-4 grid gap-3 md:grid-cols-[150px_minmax(0,1fr)]"><div><label class="{{ $label }} text-xs" for="sequenceWait__INDEX__">Wait days</label><input id="sequenceWait__INDEX__" name="sequence[__INDEX__][wait_days]" type="number" min="0" max="365" class="{{ $input }}" value="3"></div><div><label class="{{ $label }} text-xs" for="sequenceSubject__INDEX__">Subject</label><input id="sequenceSubject__INDEX__" data-sequence-subject name="sequence[__INDEX__][subject]" type="text" class="{{ $input }}" value="A quick follow-up" required></div></div><div class="mt-4"><div><span class="{{ $label }} text-xs">Email body</span>@include('marketing.rich-editor', ['editorId' => 'sequenceEditor__INDEX__', 'inputId' => 'sequenceContent__INDEX__', 'inputName' => 'sequence[__INDEX__][content]', 'initialContent' => '', 'showHint' => false])</div></div><input type="hidden" name="sequence[__INDEX__][template_id]" value=""><input type="hidden" name="sequence[__INDEX__][marketing_mail_service_id]" value="{{ $selectedMailServiceId }}"><input type="hidden" name="sequence[__INDEX__][marketing_signature_id]" value="{{ $selectedSignatureId }}"><button type="button" data-remove-sequence class="mt-3 text-xs font-semibold text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400">Remove this step</button></div></template><button type="button" id="addCampaignStep" class="mt-5 inline-flex items-center gap-2 rounded-xl border border-dashed border-violet-300 px-4 py-2.5 text-sm font-semibold text-violet-700 hover:bg-violet-50 dark:border-violet-500/40 dark:text-violet-300 dark:hover:bg-violet-500/10"><i class="bi bi-plus"></i> Add another step</button><p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Your {{ $marketingPlan['label'] ?? 'current' }} plan allows {{ $sequenceStepLimit === null ? 'unlimited' : $sequenceStepLimit }} sequence step{{ $sequenceStepLimit === 1 ? '' : 's' }} per campaign.</p></section>
+            </div><template id="campaignSequenceStepTemplate"><div class="relative rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950" data-sequence-card><div class="flex items-center gap-3"><span class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-violet-600 text-sm font-semibold text-white">__INDEX_NUMBER__</span><div><strong class="text-sm text-slate-900 dark:text-white">Follow-up __INDEX__</strong><p class="text-xs text-slate-500 dark:text-slate-400">Sent after the wait period</p></div></div><div class="mt-4"><label class="{{ $label }} text-xs" for="sequenceTemplate__INDEX__">Saved template</label><select id="sequenceTemplate__INDEX__" data-sequence-template name="sequence[__INDEX__][template_id]" class="{{ $input }}"><option value="">Write a custom follow-up</option>@foreach ($templates as $template)<option value="{{ $template->id }}">{{ $template->name }}</option>@endforeach</select><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Selecting a template fills the subject and body. You can edit them afterward.</p></div><div class="mt-3 hidden" data-sequence-subject-choice-wrap><label class="{{ $label }} text-xs" for="sequenceSubjectChoice__INDEX__">Saved subject <span class="text-slate-400">(optional)</span></label><select id="sequenceSubjectChoice__INDEX__" data-sequence-subject-choice class="{{ $input }}"></select><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Choose a saved subject or write your own below.</p></div><div class="mt-4 grid gap-3 md:grid-cols-[150px_minmax(0,1fr)]"><div><label class="{{ $label }} text-xs" for="sequenceWait__INDEX__">Wait days</label><input id="sequenceWait__INDEX__" name="sequence[__INDEX__][wait_days]" type="number" min="0" max="365" class="{{ $input }}" value="3"></div><div><label class="{{ $label }} text-xs" for="sequenceSubject__INDEX__">Subject</label><input id="sequenceSubject__INDEX__" data-sequence-subject name="sequence[__INDEX__][subject]" type="text" class="{{ $input }}" value="A quick follow-up" required></div></div><div class="mt-4"><div><span class="{{ $label }} text-xs">Email body</span>@include('marketing.rich-editor', ['editorId' => 'sequenceEditor__INDEX__', 'inputId' => 'sequenceContent__INDEX__', 'inputName' => 'sequence[__INDEX__][content]', 'initialContent' => '', 'showHint' => false])</div></div><input type="hidden" name="sequence[__INDEX__][marketing_mail_service_id]" value="{{ $selectedMailServiceId }}"><input type="hidden" name="sequence[__INDEX__][marketing_signature_id]" value="{{ $selectedSignatureId }}"><button type="button" data-remove-sequence class="mt-3 text-xs font-semibold text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400">Remove this step</button></div></template><button type="button" id="addCampaignStep" class="mt-5 inline-flex items-center gap-2 rounded-xl border border-dashed border-violet-300 px-4 py-2.5 text-sm font-semibold text-violet-700 hover:bg-violet-50 dark:border-violet-500/40 dark:text-violet-300 dark:hover:bg-violet-500/10"><i class="bi bi-plus"></i> Add another step</button><p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Your {{ $marketingPlan['label'] ?? 'current' }} plan allows {{ $sequenceStepLimit === null ? 'unlimited' : $sequenceStepLimit }} sequence step{{ $sequenceStepLimit === 1 ? '' : 's' }} per campaign.</p></section>
             <aside class="{{ $card }} p-6"><h2 class="text-xl font-semibold text-slate-950 dark:text-white">Sequence settings</h2><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Every follow-up uses the SMTP service and signature selected for the campaign.</p><div class="mt-6 space-y-4"><div class="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"><span class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Audience</span><strong class="mt-1 block text-slate-900 dark:text-white">{{ number_format($selectedCampaign->recipient_count) }} recipients</strong><span class="mt-1 block text-xs text-slate-500 dark:text-slate-400">{{ $selectedCampaign->audience_segment ?: 'All leads' }}</span></div><div class="rounded-2xl border border-slate-200 p-4 dark:border-slate-800"><span class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Stop on reply</span><strong class="mt-1 block text-slate-900 dark:text-white">{{ $selectedCampaign->stop_on_reply ? 'Enabled' : 'Disabled' }}</strong></div></div><div class="mt-6 flex justify-between border-t border-slate-200 pt-5 dark:border-slate-800"><a href="{{ route('marketing', ['tab' => 'campaigns', 'campaign_id' => $selectedCampaign->id, 'campaign_step' => 2]) }}" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">Back</a><button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-600/20 hover:bg-violet-500">Save sequence <i class="bi bi-arrow-right"></i></button></div></aside></div>
         </form>
     @else
@@ -180,21 +202,62 @@
 
     const templateSelect = document.getElementById('campaignTemplate');
     const subjectInput = document.getElementById('campaignSubject');
+    const subjectChoiceWrap = document.getElementById('campaignSubjectChoiceWrap');
+    const subjectChoice = document.getElementById('campaignSubjectChoice');
     const contentInput = document.getElementById('campaignContent');
     const contentEditor = document.querySelector('[data-editor-id="campaignContentEditor"]');
     const templateOptions = @json($templateOptions);
+
+    const updateSubjectChoices = (template, shouldSetSubject) => {
+        if (!subjectChoice || !subjectChoiceWrap || !subjectInput) return;
+
+        subjectChoice.innerHTML = '';
+        if (!template || !Array.isArray(template.subjects) || template.subjects.length === 0) {
+            subjectChoiceWrap.classList.add('hidden');
+            return;
+        }
+
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = 'Choose a saved subject';
+        subjectChoice.appendChild(placeholder);
+        template.subjects.forEach(subject => {
+            const option = document.createElement('option');
+            option.value = subject;
+            option.textContent = subject;
+            subjectChoice.appendChild(option);
+        });
+        subjectChoiceWrap.classList.remove('hidden');
+
+        if (template.subjects.includes(subjectInput.value)) {
+            subjectChoice.value = subjectInput.value;
+        }
+        if (shouldSetSubject) {
+            subjectInput.value = template.subject || template.subjects[0] || '';
+            subjectChoice.value = subjectInput.value;
+        }
+    };
+
+    updateSubjectChoices(templateOptions[templateSelect?.value], false);
     templateSelect?.addEventListener('change', () => {
         const template = templateOptions[templateSelect.value];
         if (template) {
-            subjectInput.value = template.subject || (template.subjects?.[0] || '');
             contentInput.value = template.content || '';
         } else {
             contentInput.value = '';
         }
+        updateSubjectChoices(template, true);
 
         contentEditor?.dispatchEvent(new CustomEvent('marketing-editor:set-content', {
             detail: { content: contentInput.value },
         }));
+    });
+    subjectChoice?.addEventListener('change', () => {
+        if (subjectChoice.value && subjectInput) subjectInput.value = subjectChoice.value;
+    });
+    subjectInput?.addEventListener('input', () => {
+        const template = templateOptions[templateSelect?.value];
+        if (subjectChoice && !template?.subjects?.includes(subjectInput.value)) subjectChoice.value = '';
     });
 
     const settingsUrl = @json(route('marketing', ['tab' => 'settings', 'settings_tab' => 'email']));
@@ -249,6 +312,68 @@
         window.setupMarketingEditor?.(editor);
     };
 
+    const updateSequenceSubjectChoices = (card, template, shouldSetSubject) => {
+        const wrap = card.querySelector('[data-sequence-subject-choice-wrap]');
+        const choice = card.querySelector('[data-sequence-subject-choice]');
+        const subject = card.querySelector('[data-sequence-subject]');
+        if (!wrap || !choice || !subject) return;
+
+        choice.innerHTML = '';
+        if (!template || !Array.isArray(template.subjects) || template.subjects.length === 0) {
+            wrap.classList.add('hidden');
+            return;
+        }
+
+        const placeholder = document.createElement('option');
+        placeholder.value = '';
+        placeholder.textContent = 'Choose a saved subject';
+        choice.appendChild(placeholder);
+        template.subjects.forEach(value => {
+            const option = document.createElement('option');
+            option.value = value;
+            option.textContent = value;
+            choice.appendChild(option);
+        });
+        wrap.classList.remove('hidden');
+
+        if (template.subjects.includes(subject.value)) choice.value = subject.value;
+        if (shouldSetSubject) {
+            subject.value = template.subject || template.subjects[0] || '';
+            choice.value = subject.value;
+        }
+    };
+
+    const populateSequenceTemplate = (select) => {
+        const card = select.closest('[data-sequence-card]');
+        const template = templateOptions[select.value];
+        if (!card || !template) return;
+
+        updateSequenceSubjectChoices(card, template, true);
+
+        const editor = card.querySelector('[data-rich-text-editor]');
+        editor?.dispatchEvent(new CustomEvent('marketing-editor:set-content', {
+            detail: { content: template.content || '' },
+        }));
+    };
+
+    const setupSequenceTemplate = (card) => {
+        const select = card.querySelector('[data-sequence-template]');
+        if (!select || select.dataset.templateReady === 'true') return;
+        select.dataset.templateReady = 'true';
+        select.addEventListener('change', () => populateSequenceTemplate(select));
+        updateSequenceSubjectChoices(card, templateOptions[select.value], false);
+
+        const choice = card.querySelector('[data-sequence-subject-choice]');
+        const subject = card.querySelector('[data-sequence-subject]');
+        choice?.addEventListener('change', () => {
+            if (choice.value && subject) subject.value = choice.value;
+        });
+        subject?.addEventListener('input', () => {
+            const template = templateOptions[select.value];
+            if (choice && !template?.subjects?.includes(subject.value)) choice.value = '';
+        });
+    };
+
     const refreshSequence = () => {
         if (stepCount) stepCount.textContent = nextIndex + ' step' + (nextIndex === 1 ? '' : 's');
         if (addStepButton && sequenceStepLimit !== null) {
@@ -256,6 +381,7 @@
             addStepButton.title = addStepButton.disabled ? 'Your current plan has reached its sequence limit.' : '';
         }
         sequenceContainer?.querySelectorAll('[data-sequence-card]').forEach(setupSequenceEditor);
+        sequenceContainer?.querySelectorAll('[data-sequence-card]').forEach(setupSequenceTemplate);
         sequenceContainer?.querySelectorAll('[data-remove-sequence]').forEach(button => button.onclick = () => { button.closest('[data-sequence-card]').remove(); nextIndex = sequenceContainer.querySelectorAll('[data-sequence-card]').length; refreshSequence(); });
     };
     addStepButton?.addEventListener('click', () => {

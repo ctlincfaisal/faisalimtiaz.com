@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use App\Support\MarketingHtml;
 use App\Support\MarketingTracking;
+use App\Support\MarketingTemplateVariables;
 
 class SendMarketingFollowups extends Command
 {
@@ -77,17 +78,28 @@ class SendMarketingFollowups extends Command
 
                     $unsubscribeUrl = route('marketing.unsubscribe', ['email' => $recipient]);
                     $isHtml = $followup->content_format === 'html';
-                    $plainBody = MarketingHtml::plainText((string) $followup->body, $isHtml);
+                    $subject = MarketingTemplateVariables::replace(
+                        (string) $followup->subject,
+                        $followup->marketing_account_id,
+                        $recipient,
+                    );
+                    $body = MarketingTemplateVariables::replace(
+                        (string) $followup->body,
+                        $followup->marketing_account_id,
+                        $recipient,
+                        $isHtml,
+                    );
+                    $plainBody = MarketingHtml::plainText($body, $isHtml);
                     $campaignName = $followup->originalEmail?->campaign?->name ?: 'direct-followup';
                     if (! $isHtml) {
                         $plainBody = MarketingTracking::decoratePlainTextLinks($plainBody, $campaignName, $tracker->tracking_id);
                     }
-                    $trackedContent = MarketingTracking::decorateEmailLinks((string) $followup->body, $campaignName, $tracker->tracking_id);
+                    $trackedContent = MarketingTracking::decorateEmailLinks($body, $campaignName, $tracker->tracking_id);
                     $contentHtml = MarketingHtml::render($trackedContent, $isHtml);
                     $trackingUrl = MarketingTracking::url('marketing.followup-open', ['trackingId' => $tracker->tracking_id]);
-                    $send = function ($message) use ($recipient, $followup, $unsubscribeUrl, $plainBody, $contentHtml, $trackingUrl) {
+                    $send = function ($message) use ($recipient, $followup, $subject, $unsubscribeUrl, $plainBody, $contentHtml, $trackingUrl) {
                         $message->to($recipient)
-                            ->subject($followup->subject)
+                            ->subject($subject)
                             ->text($plainBody);
 
                         if ($followup->mailService) {

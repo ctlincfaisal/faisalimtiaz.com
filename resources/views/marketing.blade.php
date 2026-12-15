@@ -2495,6 +2495,7 @@
                         <div>
                             <label class="{{ $label }}" for="template_content">Email template</label>
                             @include('marketing.rich-editor', ['editorId' => 'template_content_editor', 'inputId' => 'template_content', 'initialContent' => old('content', ''), 'hasError' => $errors->has('content')])
+                            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Lead variables are replaced when sending: <code>&#123;&#123;first_name&#125;&#125;</code>, <code>&#123;&#123;last_name&#125;&#125;</code>, <code>&#123;&#123;company&#125;&#125;</code>, and <code>&#123;&#123;email&#125;&#125;</code>.</p>
                         </div>
 
                         <div>
@@ -2551,6 +2552,7 @@
                         <div>
                             <label class="{{ $label }}" for="edit_template_content">Email template</label>
                             @include('marketing.rich-editor', ['editorId' => 'edit_template_content_editor', 'inputId' => 'edit_template_content', 'initialContent' => old('content', $editingTemplate->content), 'hasError' => $errors->has('content')])
+                            <p class="mt-2 text-xs text-slate-500 dark:text-slate-400">Lead variables are replaced when sending: <code>&#123;&#123;first_name&#125;&#125;</code>, <code>&#123;&#123;last_name&#125;&#125;</code>, <code>&#123;&#123;company&#125;&#125;</code>, and <code>&#123;&#123;email&#125;&#125;</code>.</p>
                         </div>
 
                         <div>

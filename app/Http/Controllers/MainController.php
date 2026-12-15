@@ -2939,6 +2939,10 @@ class MainController extends Controller
                 'marketing_mail_service_id' => $mailService?->id ?: ($order === 1 ? $firstStep->marketing_mail_service_id : null),
                 'marketing_signature_id' => $signature?->id ?: ($order === 1 ? $firstStep->marketing_signature_id : null),
             ]);
+            if ($template) {
+                $step->attachment_path = $template->attachment_path;
+                $step->attachment_name = $template->attachment_name;
+            }
             $step->save();
         }
 

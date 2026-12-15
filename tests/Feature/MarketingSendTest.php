@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Jobs\SendMarketingEmailJob;
 use App\Models\MarketingEmail;
 use App\Models\MarketingEmailOpen;
+use App\Models\MarketingLead;
 use App\Models\MarketingMailService;
 use App\Models\MarketingSignature;
+use App\Models\MarketingTemplate;
 use App\Models\MarketingUnsubscribe;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -219,6 +221,47 @@ class MarketingSendTest extends TestCase
         $this->assertNotNull($email->sent_at);
 
         $this->assertCount(2, app('mailer')->getSymfonyTransport()->messages());
+    }
+
+    public function test_saved_template_variables_are_replaced_for_each_lead_when_sent(): void
+    {
+        Queue::fake();
+        $this->authenticate();
+
+        MarketingLead::create([
+            'first_name' => 'Emma',
+            'last_name' => 'Sinclair',
+            'company' => 'Evermore Weddings',
+            'email' => 'emma@example.com',
+        ]);
+        $template = MarketingTemplate::create([
+            'name' => 'Personalized outreach',
+            'subject' => 'Hello {{first_name}}',
+            'subject_options' => ['Hello {{first_name}}'],
+            'content' => '<p>Hi {{first_name}} {{last_name}},</p><p>I loved {{company}}. Reply to {{email}}.</p>',
+            'content_format' => 'html',
+        ]);
+
+        $response = $this->postJson(route('marketing.send'), [
+            'recipients' => 'emma@example.com',
+            'subject' => 'Hello {{first_name}}',
+            'content' => $template->content,
+            'template_id' => $template->id,
+        ]);
+
+        $email = MarketingEmail::findOrFail($response->json('id'));
+        $tracker = MarketingEmailOpen::where('marketing_email_id', $email->id)->firstOrFail();
+        (new SendMarketingEmailJob($email->id, $tracker->email, $tracker->tracking_id))->handle();
+
+        $message = app('mailer')->getSymfonyTransport()->messages()->first()->getOriginalMessage();
+        $html = $message->getHtmlBody();
+
+        $this->assertSame('Hello Emma', $message->getSubject());
+        $this->assertStringContainsString('Hi Emma Sinclair', $html);
+        $this->assertStringContainsString('Evermore Weddings', $html);
+        $this->assertStringContainsString('emma@example.com', $html);
+        $this->assertStringNotContainsString('{{first_name}}', $html);
+        $this->assertSame('delivered', $email->fresh()->delivery_status);
     }
 
     public function test_progress_endpoint_reports_real_time_counters(): void
