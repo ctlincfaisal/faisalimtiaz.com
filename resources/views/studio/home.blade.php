@@ -964,6 +964,11 @@
                         <a href="https://www.fiverr.com/faysal1994" target="_blank" rel="noopener" class="transition-colors hover:text-paper">Fiverr</a>
                         <a href="https://www.upwork.com/freelancers/~01f4d63b18385cb19b?viewMode=1" target="_blank" rel="noopener" class="transition-colors hover:text-paper">Upwork</a>
                     </div>
+
+                    <div class="mt-8" data-scroll-reveal>
+                        <div class="contra-hire-me-button" data-analyticsUserId="27f3cc42-135a-4753-bfaa-e519ff608c55" data-theme="light" data-username="faisal_imtiaz"></div>
+                        <script async src="https://contra.com/static/embed/sdk.js" charset="utf-8"></script>
+                    </div>
                 </div>
 
                 <!-- Right: form -->

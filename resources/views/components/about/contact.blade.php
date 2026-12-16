@@ -77,6 +77,11 @@
                 </a>
             </li>
         </ul>
+
+        <div class="mt-4">
+            <div class="contra-hire-me-button" data-analyticsUserId="27f3cc42-135a-4753-bfaa-e519ff608c55" data-theme="light" data-username="faisal_imtiaz"></div>
+            <script async src="https://contra.com/static/embed/sdk.js" charset="utf-8"></script>
+        </div>
         
 
     </div>
